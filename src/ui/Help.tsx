@@ -18,6 +18,37 @@ const SOURCES: Record<Guide, string> = { user: USER_GUIDE, admin: ADMIN_GUIDE };
 const IMAGES: Record<string, string> = Object.fromEntries(
   Object.entries(import.meta.glob<string>('../../docs/img/*.jpg', { eager: true, query: '?inline', import: 'default' })).map(([p, url]) => [p.split('/').pop()!, url]),
 );
+/**
+ * The size of a JPEG data: URL (from its SOF marker), or null. The <img> gets this size, so the
+ * browser keeps the space before the image loads. Else a lazy image above a section moves the
+ * section down after the scroll to it.
+ */
+export function jpegSize(url: string): { width: number; height: number } | null {
+  const i = url.indexOf('base64,');
+  if (i < 0) return null;
+  let b: string;
+  try {
+    // The SOF marker is near the start: 64 KiB of base64 is enough. 65536 is a multiple of 4,
+    // so the slice is valid base64.
+    b = atob(url.slice(i + 7, i + 7 + 65536));
+  } catch {
+    return null;
+  }
+  let o = 2;
+  while (o + 9 < b.length) {
+    if (b.charCodeAt(o) !== 0xff) return null;
+    const m = b.charCodeAt(o + 1);
+    const len = (b.charCodeAt(o + 2) << 8) | b.charCodeAt(o + 3);
+    if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) {
+      const height = (b.charCodeAt(o + 5) << 8) | b.charCodeAt(o + 6);
+      const width = (b.charCodeAt(o + 7) << 8) | b.charCodeAt(o + 8);
+      return width && height ? { width, height } : null;
+    }
+    o += 2 + len;
+  }
+  return null;
+}
+const SIZES: Record<string, { width: number; height: number } | null> = Object.fromEntries(Object.entries(IMAGES).map(([n, u]) => [n, jpegSize(u)]));
 /** The route of a guide: #/help (user guide) and #/help/admin. */
 const ROUTE: Record<Guide, string[]> = { user: ['help'], admin: ['help', 'admin'] };
 
@@ -91,7 +122,7 @@ function DocView({ guide, onLocal, section }: { guide: Guide; onLocal: (href: st
       case 'img':
         return IMAGES[b.name] ? (
           <figure key={i} class="doc-img">
-            <img src={IMAGES[b.name]} alt={b.alt} loading="lazy" />
+            <img src={IMAGES[b.name]} alt={b.alt} loading="lazy" {...(SIZES[b.name] ?? {})} />
             <figcaption>{b.alt}</figcaption>
           </figure>
         ) : (

@@ -240,6 +240,141 @@ describe('more flows (demo over file://)', () => {
     await page.close();
   }, 60_000);
 
+  it('unsaved text: a click on a menu link or on another card, or Esc, keeps the panel and the text', async () => {
+    const { page, errors } = await open('alena');
+    await task(page, 'Objednat toner');
+    await page.waitForSelector('.drawer h2:has-text("Objednat toner")');
+    const draft = '.drawer textarea[placeholder^="Napsat komentář"]';
+    await page.fill(draft, 'Rozepsáno');
+    const url = page.url();
+    // A link in the menu does not navigate.
+    await page.click('nav a:has-text("Moje úkoly")');
+    await page.waitForSelector('.toast:has-text("neuložená změna")');
+    await page.waitForTimeout(200);
+    expect(page.url()).toBe(url);
+    expect(await page.inputValue(draft)).toBe('Rozepsáno');
+    // A click on another card does not change the task.
+    await task(page, 'Inventura skladu');
+    await page.waitForTimeout(200);
+    expect(page.url()).toBe(url);
+    expect(await page.textContent('.drawer h2')).toContain('Objednat toner');
+    expect(await page.inputValue(draft)).toBe('Rozepsáno');
+    // A keyboard click (Enter, detail 0) on a menu link does not navigate.
+    await page.focus('nav a:has-text("Moje úkoly")');
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(200);
+    expect(page.url()).toBe(url);
+    expect(await page.inputValue(draft)).toBe('Rozepsáno');
+    // A link of another task in the notification list does not open that task. The panel covers
+    // the bell, so the test sends mouse click events (detail 1).
+    await page.dispatchEvent('.bell button', 'click', { detail: 1 });
+    await page.waitForSelector('.notif-pop a.notif-item');
+    const cur = new URL(page.url()).hash.match(/task=([^&]+)/)![1];
+    const sent = await page.evaluate((cur) => {
+      const a = [...document.querySelectorAll<HTMLAnchorElement>('.notif-pop a.notif-item')].find((x) => !x.getAttribute('href')!.includes(cur));
+      a?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+      return !!a;
+    }, cur);
+    expect(sent).toBe(true);
+    await page.waitForTimeout(200);
+    expect(page.url()).toBe(url);
+    expect(await page.textContent('.drawer h2')).toContain('Objednat toner');
+    expect(await page.inputValue(draft)).toBe('Rozepsáno');
+    if (await page.locator('.notif-pop').count()) await page.dispatchEvent('.bell button', 'click', { detail: 1 });
+    // Esc in the field leaves the field. A second Esc does not close the panel.
+    await page.focus(draft);
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(200);
+    expect(page.url()).toBe(url);
+    expect(await page.inputValue(draft)).toBe('Rozepsáno');
+    // Controls that do not leave the task still work: the refresh and the language switch.
+    // The panel and the text stay. The panel covers the right part of the top bar, so the test
+    // sends a mouse click event (detail 1) to the buttons.
+    const press = (sel: string) => page.dispatchEvent(sel, 'click', { detail: 1 });
+    await press('header button[aria-label="Načíst změny"]');
+    await press('header button:has-text("English")');
+    await page.waitForSelector('nav a:has-text("My tasks")');
+    expect(page.url()).toBe(url);
+    expect(await page.inputValue('.drawer textarea')).toBe('Rozepsáno');
+    await press('header button:has-text("Česky")');
+    await page.waitForSelector('nav a:has-text("Moje úkoly")');
+    expect(await page.inputValue(draft)).toBe('Rozepsáno');
+    // The N key (new task) does not open the dialog.
+    await page.click('.drawer h2');
+    await page.keyboard.press('n');
+    await page.waitForTimeout(200);
+    expect(await page.locator('dialog[open]').count()).toBe(0);
+    // Without unsaved text, a card opens the other task again.
+    await page.fill(draft, '');
+    await task(page, 'Inventura skladu');
+    await page.waitForSelector('.drawer h2:has-text("Inventura skladu")');
+    // Without unsaved text, a link in the notification list opens its task and marks it as read.
+    // (The click on the bell is a click outside the panel: it also closes the panel.)
+    await page.dispatchEvent('.bell button', 'click', { detail: 1 });
+    await page.waitForSelector('.notif-pop a.notif-item');
+    const opened = await page.evaluate(() => {
+      const a = document.querySelector<HTMLAnchorElement>('.notif-pop li.unread a.notif-item');
+      if (!a) return null;
+      const target = a.getAttribute('href')!.match(/task=([^&]+)/)![1];
+      a.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+      return target;
+    });
+    expect(opened).not.toBeNull();
+    await page.waitForFunction((id) => location.hash.includes(`task=${id}`), opened);
+    await page.waitForSelector('.notif-pop', { state: 'detached' });
+    await page.dispatchEvent('.bell button', 'click', { detail: 1 });
+    await page.waitForSelector('.notif-pop a.notif-item');
+    expect(await page.locator(`.notif-pop li.unread a.notif-item[href*="task=${opened}"]`).count()).toBe(0);
+    expect(errors).toEqual([]);
+    await page.close();
+  }, 60_000);
+
+  it('2 fast clicks on a status button or on the bin of a subtask write 1 op', async () => {
+    const { page, errors } = await open('alena');
+    const historyCount = async () => Number(await page.textContent('#tab-h .count'));
+    // 2 clicks in the same tick on "Zkontrolováno": 1 VerifyTask only.
+    await task(page, 'Nahlásit poruchu klimatizace');
+    await page.waitForSelector('.drawer h2:has-text("Nahlásit poruchu klimatizace")');
+    const before = await historyCount();
+    await page.evaluate(() => {
+      const b = [...document.querySelectorAll<HTMLButtonElement>('.drawer .task-head button')].find((x) => x.textContent?.trim() === 'Zkontrolováno')!;
+      b.click();
+      b.click();
+    });
+    await page.waitForSelector('.drawer .task-head .status:has-text("Zkontrolováno")');
+    await page.waitForTimeout(500);
+    expect(await historyCount()).toBe(before + 1);
+    // A real double click on "Znovu otevřít": 1 ReopenTask, and the second click does not hit
+    // the new status button at the same place.
+    await page.dblclick('.drawer .task-head button:has-text("Znovu otevřít")');
+    await page.waitForSelector('.drawer .task-head .status:has-text("Přiřazeno")');
+    await page.waitForTimeout(500);
+    expect(await historyCount()).toBe(before + 2);
+    // A double click on the bin of the first subtask removes 1 subtask.
+    await page.click('.drawer-x');
+    await task(page, 'Inventura skladu');
+    await page.waitForSelector('.drawer h2:has-text("Inventura skladu")');
+    expect(await page.locator('.drawer .subtasks li').count()).toBe(3);
+    await page.dblclick('.drawer .subtasks li >> nth=0 >> button[aria-label="Odebrat podúkol"]');
+    await page.waitForFunction(() => document.querySelectorAll('.drawer .subtasks li').length < 3);
+    await page.waitForTimeout(500);
+    expect(await page.locator('.drawer .subtasks li').count()).toBe(2);
+    // 2 clicks in the same tick on the bin: 1 op, and 1 subtask less.
+    const before2 = await historyCount();
+    await page.evaluate(() => {
+      const b = document.querySelector<HTMLButtonElement>('.drawer .subtasks li button[aria-label="Odebrat podúkol"]')!;
+      b.click();
+      b.click();
+    });
+    await page.waitForFunction(() => document.querySelectorAll('.drawer .subtasks li').length < 2);
+    await page.waitForTimeout(500);
+    expect(await page.locator('.drawer .subtasks li').count()).toBe(1);
+    expect(await historyCount()).toBe(before2 + 1);
+    expect(errors).toEqual([]);
+    await page.close();
+  }, 60_000);
+
   it('the information bar shows the version, the author and the license', async () => {
     const { page, errors } = await open('eva');
     expect(await page.textContent('footer.footer')).toMatch(/Úkoly \d+\.\d+\.\d+ \(([0-9a-f]{7,}(-dirty)?|unknown)\)/);
@@ -344,6 +479,43 @@ describe('more flows (demo over file://)', () => {
     // The banner closes with its ×.
     await page.click('.start-banner button');
     await page.waitForSelector('.start-banner', { state: 'detached' });
+    expect(errors).toEqual([]);
+    await page.close();
+  }, 60_000);
+
+  it('a revert of an old AddAssignee on a verified task lists the changed fields and warns about the status and the lost data', async () => {
+    const { page, errors } = await open('alena');
+    await page.keyboard.press('n');
+    await page.fill('dialog input[type=text]', 'Revert e2e');
+    await page.click('dialog button:has-text("Vytvořit")');
+    await page.waitForSelector('.drawer h2:has-text("Revert e2e")');
+    await page.click('.drawer button:has-text("Přidat řešitele")');
+    await page.fill('.drawer .picker input', 'Eva');
+    await page.press('.drawer .picker input', 'Enter');
+    await page.waitForSelector('.drawer .person:has-text("Eva Nová")');
+    // "Hotovo" and "Zkontrolováno" can open a confirmation dialog.
+    for (const [button, status] of [['Hotovo', 'Hotovo'], ['Zkontrolováno', 'Zkontrolováno']]) {
+      await page.click(`.drawer .task-head button:has-text("${button}")`);
+      const done = `.drawer .task-head .status:has-text("${status}")`;
+      await page.waitForSelector(`dialog[open] button.primary, ${done}`);
+      if (await page.locator('dialog[open] button.primary').count()) await page.click('dialog[open] button.primary');
+      await page.waitForSelector(done);
+    }
+    await page.click('#tab-h');
+    const add = page.locator('.history > li').filter({ has: page.locator('button.link', { hasText: /^Přidání řešitele$/ }) });
+    await add.locator('button:has-text("Vrátit")').click();
+    await page.waitForSelector('dialog[open] .revert-danger');
+    const warn = (await page.textContent('dialog[open] .revert-danger'))!;
+    expect(warn).toContain('Pozor: vrácení změní stav úkolu „Revert e2e“: Zkontrolováno → Nový.');
+    expect(warn).toContain('Pozor: vrácení smaže u úkolu „Revert e2e“ tyto údaje: dokončeno, dokončil(a), zkontrolováno, zkontroloval(a).');
+    expect(warn).toContain('Vracená změna mění řešitele.');
+    // The table lists each changed field: the value now and the value after the revert.
+    const rows = await page.locator('dialog[open] table.revert-changes tbody tr').allTextContents();
+    expect(rows.some((r) => r.includes('stav') && r.includes('Zkontrolováno') && r.includes('Nový'))).toBe(true);
+    expect(rows.some((r) => r.includes('dokončil(a)') && r.includes('Alena') && r.endsWith('—'))).toBe(true);
+    await page.click('dialog[open] button:has-text("Zrušit")');
+    await page.waitForSelector('dialog[open]', { state: 'detached' });
+    expect(await page.textContent('.drawer .task-head .status')).toContain('Zkontrolováno');
     expect(errors).toEqual([]);
     await page.close();
   }, 60_000);
@@ -498,6 +670,36 @@ describe('more flows (demo over file://)', () => {
     expect(await page.locator('table.audit tbody tr').count()).toBeGreaterThan(0);
     await page.selectOption('select[aria-label="Stav"]', 'rejected');
     await page.waitForSelector('text=Žádné změny neodpovídají filtru.');
+    expect(errors).toEqual([]);
+    await page.close();
+  }, 60_000);
+
+  it('a user with a revoked key or a removed user sees a notice with the reason; reading still works', async () => {
+    const { page, errors } = await open('alena', '#/admin/users');
+    await page.waitForSelector('table');
+    const row = (name: string) => page.locator('tr', { hasText: name });
+    expect(await page.locator('.access-banner').count()).toBe(0);
+    await row('Petr Dvořák').locator('button:has-text("Odvolat klíč")').click();
+    await page.click('dialog[open] button.danger');
+    await row('Petr Dvořák').locator('text=odvolán').waitFor();
+    await row('Eva Nová').locator('button:has-text("Odebrat uživatele")').click();
+    await page.click('dialog[open] button:has-text("Jen odebrat přístup")');
+    await row('Eva Nová').locator('text=odebrán').waitFor();
+    // The other users read the folder again (a new scan) after the switch.
+    const as = async (name: string) => {
+      await page.selectOption('.me select', { label: name });
+      await page.evaluate(() => (location.hash = '#/all'));
+      await page.waitForSelector('main .page h1');
+    };
+    await as('Petr Dvořák');
+    await page.waitForSelector('.access-banner[role="alert"]:has-text("Váš klíč byl odvolán")');
+    expect(await page.locator('.access-banner').textContent()).toContain('„Jsem nový uživatel / mám nový počítač“');
+    expect(await page.locator('[data-task]').count()).toBeGreaterThan(0);
+    await as('Eva Nová');
+    await page.waitForSelector('.access-banner[role="alert"]:has-text("Správce vás odebral z aplikace")');
+    await as('Věra Malá');
+    await page.waitForSelector('[data-task]');
+    expect(await page.locator('.access-banner').count()).toBe(0);
     expect(errors).toEqual([]);
     await page.close();
   }, 60_000);

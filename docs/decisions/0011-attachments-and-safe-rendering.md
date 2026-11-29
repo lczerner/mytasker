@@ -15,7 +15,7 @@ An XSS in this app can use the unlocked signing key of the user. It can write op
 4. Markdown: a small renderer of our own. It makes Preact nodes. It supports paragraphs, line breaks, `**bold**`, `*italic*`, `` `code` ``, lists and links. Links are only `http:`, `https:` and `mailto:`. There is no raw HTML.
 5. The UI and the replay block attachments that a browser can run as a page (`.html`, `.svg` and others, `docs/data-model.md` §11). The download name of other files gets `.txt` if its extension is not on a list of safe types (Q-22). Reason: a local HTML file runs in the same `file://` origin as the app (`docs/security-model.md` §4).
 6. Links open in a new tab with `rel="noopener noreferrer"` and `target="_blank"`.
-7. The CSP has `default-src 'none'`, `connect-src 'none'`, `img-src data: blob:`.
+7. The CSP has `default-src 'none'`, `connect-src 'none'`, `img-src data: blob:`. Later change: `script-src` and `style-src` permit only the hashes of the inline blocks of the build, with Trusted Types (`docs/security-model.md` §3).
 
 ## Consequences
 

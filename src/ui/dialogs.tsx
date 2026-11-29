@@ -3,26 +3,11 @@
 // Dialogs: new task and status changes that need input or a confirmation.
 import { uuidv7 } from 'oplog-core';
 import { useState } from 'preact/hooks';
-
-/** Runs an async action only 1 time at a time (no double submit). */
-function useOnce(): [boolean, (f: () => Promise<void>) => Promise<void>] {
-  const [busy, setBusy, isBusy] = useBusy();
-  const run = async (f: () => Promise<void>) => {
-    if (isBusy()) return;
-    setBusy(true);
-    try {
-      await f();
-    } finally {
-      setBusy(false);
-    }
-  };
-  return [busy, run];
-}
 import { LIMITS } from '../domain/constants';
 import type { TaskView } from '../domain/view';
 import { href, useApp } from './ctx';
 import { collator, isoToInputs, pragueToIso, t } from './i18n';
-import { Dialog, TagChip, useBusy } from './widgets';
+import { Dialog, TagChip, useOnce } from './widgets';
 
 function DueInputs({ date, time, setDate, setTime }: { date: string; time: string; setDate: (s: string) => void; setTime: (s: string) => void }) {
   return (

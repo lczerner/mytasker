@@ -56,6 +56,8 @@ const cs = {
   'gate.enroll.nameInvalid': 'Jméno v souboru s klíčem obsahuje nepovolené znaky (řídicí znaky nebo neviditelné znaky pro směr textu). Proto žádost nejde odeslat. Načtěte stránku znovu, klikněte na „Použít jiný klíč“ a vytvořte nový klíč s jiným jménem.',
   'gate.enroll.broken': 'Ve složce enroll už je soubor vaší žádosti, ale je poškozený (například po nedokončeném zápisu). Aplikace ho nemůže přepsat. Smažte tento soubor, nebo o to požádejte správce. Potom žádost odešlete znovu.',
   'gate.removed': 'Váš přístup byl ukončen. Obraťte se na správce.',
+  'access.revoked': 'Váš klíč byl odvolán. Úkoly můžete dál číst, ale nemůžete nic změnit. Vytvořte si nový klíč: klikněte na {lock}, potom na {other} a na {create}. Potom požádejte správce, aby žádost schválil jako nový klíč pro vás.',
+  'access.removed': 'Správce vás odebral z aplikace. Načtené úkoly můžete dál číst, ale nemůžete nic změnit. Pokud přístup znovu potřebujete, obraťte se na správce.',
   'gate.fingerprint': 'Otisk kořene důvěry',
   'gate.badTrustRoot.title': 'Kořen důvěry je poškozený',
   'gate.badTrustRoot.text': 'Soubor app/trust-root.json ve sdílené složce je prázdný, poškozený nebo neplatný. Bez něj se aplikace nespustí. Nevytvářejte novou instalaci. Správce musí soubor opravit, například ho obnovit z historie verzí OneDrive.',
@@ -219,8 +221,11 @@ const cs = {
   'msg.saved': 'Uloženo.',
   'msg.superseded': 'Změna nebyla použita, protože se úkol mezitím změnil (například jeho stav). Podrobnosti jsou v historii úkolu.',
   'msg.rejected': 'Tuto změnu nemůžete provést, nebo je neplatná.',
+  'msg.notApplied': 'Změna nebyla použita: aplikace ji po zápisu odmítla. Možná se mezitím změnila vaše práva.',
   'msg.error': 'Chyba: {reason}',
   'msg.writeFailed': 'Soubor se nepodařilo zapsat do sdílené složky: {reason}',
+  'msg.crash': 'Tuto část aplikace se nepodařilo zobrazit. Data mohou obsahovat neplatnou změnu. Podrobnosti jsou v konzoli prohlížeče (F12).',
+  'msg.crashReload': 'Načíst znovu',
   // ---- Admin ----
   'admin.users': 'Uživatelé',
   'admin.user': 'Uživatel',
@@ -244,6 +249,7 @@ const cs = {
   'admin.removeOnly': 'Jen odebrat přístup',
   'admin.enroll': 'Žádosti o přístup',
   'admin.enrollNone': 'Žádné čekající žádosti.',
+  'admin.enrollRefresh': 'Načíst žádosti znovu',
   'admin.enrollInvalid': 'neplatná žádost',
   'admin.enrollDone': 'již schváleno',
   'admin.enrollApprove': 'Schválit',
@@ -345,6 +351,7 @@ const cs = {
   'trust.colCutoffs': 'Hranice platnosti',
   'trust.noCutoffs': 'žádné',
   'common.badName': '(jméno s nepovolenými znaky)',
+  'common.badDate': '(neplatné datum)',
   'trust.added': 'přidán',
   'trust.removed': 'odebrán',
   'trust.changed': 'změněn',
@@ -403,7 +410,12 @@ const cs = {
   'revert.overwritten': 'Pozor: tato pole od té doby změnila pozdější změna. Vrácení tyto pozdější změny přepíše.',
   'revert.changed': 'Údaje se mezitím změnily. Tabulky ukazují aktuální stav. Zkontrolujte je znovu.',
   'revert.noConflict': 'Od té doby nikdo tato pole nezměnil.',
-  'revert.result': 'Po vrácení budou mít pole tyto hodnoty:',
+  'revert.result': 'Vrácení změní tato pole (hodnota teď a hodnota po vrácení):',
+  'revert.noChange': 'Vrácení nezmění žádné pole.',
+  'revert.statusChange': 'Pozor: vrácení změní stav úkolu {task}: {from} → {to}.',
+  'revert.clearsDone': 'Pozor: vrácení smaže u úkolu {task} tyto údaje: {fields}.',
+  'revert.dangerHint': 'Zkontrolujte tabulku níže. Pokud tuto změnu stavu nebo ztrátu údajů nechcete, změnu nevracejte. Upravte úkol ručně.',
+  'revert.derivedHint': 'Vracená změna mění řešitele. Aplikace pak stav úkolu odvodí znovu z řešitelů.',
   'revert.colNow': 'Teď',
   'revert.colTarget': 'Hodnota z vracené změny',
   'revert.colNew': 'Nová hodnota',
@@ -477,6 +489,8 @@ const en: Record<Key, string> = {
   'gate.enroll.nameInvalid': 'The name in the key file contains characters that are not permitted (control characters or invisible text-direction characters). Thus the request cannot be sent. Reload the page, click "Use a different key" and create a new key with a different name.',
   'gate.enroll.broken': 'The folder enroll already contains the file of your request, but the file is damaged (for example after a write that did not complete). The app cannot overwrite it. Delete this file, or ask an administrator to delete it. Then send the request again.',
   'gate.removed': 'Your access has ended. Contact the administrator.',
+  'access.revoked': 'Your key was revoked. You can still read the tasks, but you cannot change anything. Make a new key: click {lock}, then {other} and {create}. Then ask an administrator to approve the request as a new key for you.',
+  'access.removed': 'An administrator removed you from the app. You can still read the loaded tasks, but you cannot change anything. If you need access again, contact an administrator.',
   'gate.fingerprint': 'Fingerprint of the trust root',
   'gate.badTrustRoot.title': 'The trust root is damaged',
   'gate.badTrustRoot.text': 'The file app/trust-root.json in the shared folder is empty, damaged or not valid. The app cannot start without it. Do not create a new installation. An administrator must repair the file, for example restore it from the OneDrive version history.',
@@ -640,8 +654,11 @@ const en: Record<Key, string> = {
   'msg.saved': 'Saved.',
   'msg.superseded': 'The change was not applied, because the task changed in the meantime (for example its status). The details are in the history of the task.',
   'msg.rejected': 'You cannot make this change, or it is not valid.',
+  'msg.notApplied': 'The change was not applied: the app rejected it after the write. Possibly your rights changed in the meantime.',
   'msg.error': 'Error: {reason}',
   'msg.writeFailed': 'The file could not be written to the shared folder: {reason}',
+  'msg.crash': 'This part of the app could not be shown. The data can contain a change that is not valid. The details are in the browser console (F12).',
+  'msg.crashReload': 'Reload',
   // ---- Admin ----
   'admin.users': 'Users',
   'admin.user': 'User',
@@ -665,6 +682,7 @@ const en: Record<Key, string> = {
   'admin.removeOnly': 'Only remove the access',
   'admin.enroll': 'Access requests',
   'admin.enrollNone': 'No pending requests.',
+  'admin.enrollRefresh': 'Load the requests again',
   'admin.enrollInvalid': 'invalid request',
   'admin.enrollDone': 'already approved',
   'admin.enrollApprove': 'Approve',
@@ -766,6 +784,7 @@ const en: Record<Key, string> = {
   'trust.colCutoffs': 'Cutoffs',
   'trust.noCutoffs': 'none',
   'common.badName': '(name with characters that are not permitted)',
+  'common.badDate': '(invalid date)',
   'trust.added': 'added',
   'trust.removed': 'removed',
   'trust.changed': 'changed',
@@ -824,7 +843,12 @@ const en: Record<Key, string> = {
   'revert.overwritten': 'Caution: a later change has changed these fields since then. The revert overwrites these later changes.',
   'revert.changed': 'The data changed in the meantime. The tables show the current state. Check them again.',
   'revert.noConflict': 'Nobody has changed these fields since then.',
-  'revert.result': 'After the revert, the fields will have these values:',
+  'revert.result': 'The revert changes these fields (the value now and the value after the revert):',
+  'revert.noChange': 'The revert changes no field.',
+  'revert.statusChange': 'Warning: the revert changes the status of the task {task}: {from} → {to}.',
+  'revert.clearsDone': 'Warning: the revert clears these data of the task {task}: {fields}.',
+  'revert.dangerHint': 'Check the table below. If you do not want this change of the status or this loss of data, do not revert. Edit the task manually.',
+  'revert.derivedHint': 'The reverted change changes the assignees. Then the app derives the task status again from the assignees.',
   'revert.colNow': 'Now',
   'revert.colTarget': 'Value from the reverted change',
   'revert.colNew': 'New value',
@@ -883,7 +907,8 @@ const OP_LABEL: Record<Lang, Record<string, string>> = {
     AddComment: 'Comment added', EditComment: 'Comment edited', DeleteComment: 'Comment deleted', Batch: 'Several changes at once', Revert: 'Change reverted',
   },
 };
-export const opLabel = (type: string): string => OP_LABEL[current][type] ?? type;
+/** Own properties only: a type such as "toString" or "__proto__" must not give a member of Object.prototype. */
+export const opLabel = (type: unknown): string => (typeof type === 'string' && Object.hasOwn(OP_LABEL[current], type) ? OP_LABEL[current][type] : String(type));
 
 /** "1 otevřeném úkolu", "3 otevřených úkolech" (locative after "v"). English: "1 open task". */
 export const nOpenTasksLoc = (n: number) => (current === 'cs' ? `${n} ${n === 1 ? 'otevřeném úkolu' : 'otevřených úkolech'}` : en1(n, 'open task', 'open tasks'));
@@ -985,15 +1010,31 @@ const FMT: Record<Lang, { date: Intl.DateTimeFormat; time: Intl.DateTimeFormat; 
   },
 };
 
+/**
+ * The instant of a date text, or null if it is not a valid date. The data can contain any text
+ * (for example the wallTime of an op from another client): the formatters must not throw.
+ */
+const validDate = (iso: unknown): Date | null => {
+  if (typeof iso !== 'string') return null;
+  const d = new Date(iso);
+  return Number.isFinite(d.getTime()) ? d : null;
+};
+
 /** "19. 11. 2026" (Intl gives non-breaking spaces; they become normal spaces for stable tests). English: "19 Nov 2026". */
-export const fmtDate = (iso: string): string => FMT[current].date.format(new Date(iso)).replace(/ /g, ' ');
-export const fmtTime = (iso: string): string => FMT[current].time.format(new Date(iso));
-/** "19. 11. 2026 14:30", or only the date for an all-day due date. */
-export const fmtDateTime = (iso: string, allDay = false): string => (allDay ? fmtDate(iso) : `${fmtDate(iso)} ${fmtTime(iso)}`);
+export const fmtDate = (iso: string): string => {
+  const d = validDate(iso);
+  return d ? FMT[current].date.format(d).replace(/ /g, ' ') : t('common.badDate');
+};
+export const fmtTime = (iso: string): string => {
+  const d = validDate(iso);
+  return d ? FMT[current].time.format(d) : t('common.badDate');
+};
+/** "19. 11. 2026 14:30", or only the date for an all-day due date. A text that is not a date gives 1 placeholder. */
+export const fmtDateTime = (iso: string, allDay = false): string => (!validDate(iso) ? t('common.badDate') : allDay ? fmtDate(iso) : `${fmtDate(iso)} ${fmtTime(iso)}`);
 
 /** "za 2 dny", "před 3 hodinami", "právě teď". English: "in 2 days", "3 hours ago", "just now". */
 export function fmtRelative(iso: string, now: number): string {
-  const d = Date.parse(iso) - now;
+  const d = (typeof iso === 'string' ? Date.parse(iso) : NaN) - now;
   if (!Number.isFinite(d)) return '';
   const { rel } = FMT[current];
   const a = Math.abs(d);
@@ -1032,6 +1073,7 @@ export function pragueToIso(date: string, time: string | null): string {
 
 /** "2026-11-19" and "14:30" of an instant in Europe/Prague, for date and time inputs. */
 export function isoToInputs(iso: string): { date: string; time: string } {
+  if (!validDate(iso)) return { date: '', time: '' };
   const p = pragueParts(iso);
   const pad = (n: number) => String(n).padStart(2, '0');
   return { date: `${p.y}-${pad(p.m)}-${pad(p.d)}`, time: `${pad(p.hh)}:${pad(p.mm)}` };

@@ -24,6 +24,27 @@ export function useBusy(): [boolean, (b: boolean) => void, () => boolean] {
   return [busy, set, () => ref.current];
 }
 
+/**
+ * Runs 1 async action at a time. A call while an action runs does nothing and gives undefined.
+ * Use it for each write, so that 2 fast clicks cannot write 2 ops.
+ * Give the click event as `ev`: then the second click of a double click (detail 2 or more) also
+ * does nothing. A fast write can end before that click, and the click can then hit a new control
+ * at the same place (for example the bin of the next subtask).
+ */
+export function useOnce(): [boolean, <T>(f: () => Promise<T>, ev?: { detail: number }) => Promise<T | undefined>, () => boolean] {
+  const [busy, setBusy, isBusy] = useBusy();
+  const run = async <T,>(f: () => Promise<T>, ev?: { detail: number }): Promise<T | undefined> => {
+    if (isBusy() || (ev && ev.detail > 1)) return undefined;
+    setBusy(true);
+    try {
+      return await f();
+    } finally {
+      setBusy(false);
+    }
+  };
+  return [busy, run, isBusy];
+}
+
 export function StatusBadge({ status }: { status: Status }) {
   return (
     <span class={`status status-${status}`}>
@@ -54,7 +75,7 @@ export function Avatar({ userId }: { userId: string }) {
   );
 }
 
-export function TagChip({ tag, onRemove }: { tag: { id: string; name: string }; onRemove?: () => void }) {
+export function TagChip({ tag, onRemove }: { tag: { id: string; name: string }; onRemove?: (e: MouseEvent) => void }) {
   return (
     <span class={`tag c${hue(tag.id)}`} title={tag.name}>
       {tag.name}

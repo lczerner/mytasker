@@ -24,6 +24,31 @@ export function fakeClock(start = Date.parse('2026-11-19T08:00:00Z')) {
   return { now: () => (t += 1000), set: (v: number) => (t = v), get: () => t };
 }
 
+/**
+ * A fake clock that often gives the same time again: each call moves 1 second forward,
+ * but the result is in steps of `step` ms. If each actor has an own clock of this type,
+ * actors that do not see each other write ops with the same `hlc.t` (ties in the total order).
+ */
+export function coarseClock(start = Date.parse('2026-11-19T08:00:00Z'), step = 10_000) {
+  const c = fakeClock(start);
+  return { now: () => Math.floor(c.now() / step) * step, set: c.set, get: () => Math.floor(c.get() / step) * step };
+}
+
+/** The number of op pairs of different authors with the same `hlc.t`, and with the same `hlc.t` and `hlc.c`. */
+export function hlcTies(envs: readonly Pick<Envelope, 'authorKeyId' | 'hlc'>[]): { t: number; tc: number } {
+  let t = 0;
+  let tc = 0;
+  for (let i = 0; i < envs.length; i++)
+    for (let j = i + 1; j < envs.length; j++) {
+      const a = envs[i];
+      const b = envs[j];
+      if (a.authorKeyId === b.authorKeyId || a.hlc.t !== b.hlc.t) continue;
+      t++;
+      if (a.hlc.c === b.hlc.c) tc++;
+    }
+  return { t, tc };
+}
+
 export async function actor(name: string, storage: Storage, now: () => number): Promise<Actor> {
   const k = await generateSigningKey();
   const signer: Signer = { keyId: k.keyId, sign: (b) => signBytes(k.privateKey, b) };
@@ -49,16 +74,19 @@ export async function writeTrustRoot(storage: Storage, roots: Actor[]) {
 /**
  * A synthetic team on 1 storage:
  * admin (root admin), petr and eva (users), vera (verifier).
+ * With `tieClocks`, each actor has an own coarseClock: concurrent ops of different actors
+ * then often have the same `hlc.t`. `clock` is the shared clock for other actors of the test.
  */
-export async function team() {
+export async function team(opts: { tieClocks?: boolean } = {}) {
   const storage = new MemoryStorage();
   const clock = fakeClock();
-  const admin = await actor('admin', storage, clock.now);
+  const nowFor = () => (opts.tieClocks ? coarseClock().now : clock.now);
+  const admin = await actor('admin', storage, nowFor());
   await writeTrustRoot(storage, [admin]);
   await admin.engine.scan();
-  const petr = await actor('petr', storage, clock.now);
-  const eva = await actor('eva', storage, clock.now);
-  const vera = await actor('vera', storage, clock.now);
+  const petr = await actor('petr', storage, nowFor());
+  const eva = await actor('eva', storage, nowFor());
+  const vera = await actor('vera', storage, nowFor());
   for (const [a, name, verifier] of [[petr, 'Petr Dvořák', false], [eva, 'Eva Nová', false], [vera, 'Věra Malá', true]] as const)
     await admin.r('GrantUser', { userId: a.userId, displayName: name, keyId: a.keyId, publicKey: a.publicKey, role: 'user', verifier });
   for (const a of [petr, eva, vera]) await a.engine.scan();

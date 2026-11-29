@@ -36,7 +36,12 @@ describe('layout', () => {
         const page = await browser.newPage({ viewport: { width, height: 900 } });
         await page.goto(`file://${DIST}?demo=large#/all`);
         await page.waitForSelector('.board', { timeout: 60_000 });
-        if (wide) await page.addStyleTag({ content: '* { letter-spacing: 0.06em !important; }' });
+        // The CSP blocks a new <style> (page.addStyleTag). The CSSOM is not blocked, and the CSP stays active.
+        if (wide)
+          await page.evaluate(() => {
+            const sheet = document.styleSheets[0];
+            sheet.insertRule('* { letter-spacing: 0.06em !important; }', sheet.cssRules.length);
+          });
         const found: string[] = [];
         for (const h of PAGES) {
           await page.evaluate((x) => (location.hash = x), h);

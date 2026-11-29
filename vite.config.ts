@@ -5,32 +5,32 @@ import preact from '@preact/preset-vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
 import { readFileSync } from 'node:fs';
 import { gitCommit } from './scripts/commit.mjs';
-
-// Strict CSP for the built file. No network: connect-src 'none', no remote sources.
-// 'unsafe-inline' is necessary because all JS and CSS are inline in 1 file.
-export const CSP = [
-  "default-src 'none'",
-  "script-src 'unsafe-inline'",
-  "style-src 'unsafe-inline'",
-  'img-src data: blob:',
-  'font-src data:',
-  "connect-src 'none'",
-  "worker-src 'none'",
-  "frame-src 'none'",
-  "object-src 'none'",
-  "form-action 'none'",
-  "base-uri 'none'",
-].join('; ');
+import { CSP_PLACEHOLDER, cspFor } from './scripts/csp.mjs';
 
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
 
 
+// Strict CSP for the built file (scripts/csp.mjs). No network: connect-src 'none', no remote sources.
+// The CSP permits the inline script and the inline style only by their SHA-256 hashes.
+// Step 1 (HTML): put the CSP meta tag with a placeholder at the top of <head>.
+// Step 2 (after the single-file step): replace the placeholder with the CSP and the hashes of the
+// final inline <script> and <style>. The plugin must come after viteSingleFile() in the list.
 function csp(): Plugin {
   return {
     name: 'inject-csp',
     apply: 'build',
+    enforce: 'post',
     transformIndexHtml(html) {
-      return html.replace('<meta charset="UTF-8" />', `<meta charset="UTF-8" />\n    <meta http-equiv="Content-Security-Policy" content="${CSP}" />`);
+      return html.replace('<meta charset="UTF-8" />', `<meta charset="UTF-8" />\n    <meta http-equiv="Content-Security-Policy" content="${CSP_PLACEHOLDER}" />`);
+    },
+    generateBundle: {
+      order: 'post',
+      handler(_options, bundle) {
+        const asset = bundle['index.html'];
+        if (!asset || asset.type !== 'asset' || typeof asset.source !== 'string') throw new Error('inject-csp: index.html not found');
+        if (asset.source.split(CSP_PLACEHOLDER).length !== 2) throw new Error('inject-csp: expected exactly 1 CSP placeholder');
+        asset.source = asset.source.replace(CSP_PLACEHOLDER, () => cspFor(asset.source as string));
+      },
     },
   };
 }

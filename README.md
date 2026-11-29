@@ -29,12 +29,12 @@ make install      # install the dependencies
 make check        # oplog-core check, typecheck, tests (unit, property, simulation), build check, SBOM
 make demo         # build the demo and print its URL (synthetic data in memory, nothing is saved)
 npm run test:e2e  # browser tests
-make release      # release package in release/app/ and SBOMs in release/sbom/
+make release      # release package in release/app/ and SBOMs in release/sbom/ (clean tree at the tag v<version> only)
 make sbom         # SBOMs only (runtime + build, CycloneDX, or SPDX with SBOM_FORMAT=spdx)
 make help         # all targets
 ```
 
-`make test-folder` makes a local test folder (`~/mytasker-test`) with the current release.
+`make test-folder` makes a local test folder (`~/mytasker-test`) with a test package of the current tree. A test package is not a release (`docs/operations.md` §2).
 
 ### A different oplog-core folder
 
@@ -51,7 +51,7 @@ make check             # the oplog-core check uses OPLOG_CORE_DIR
 
 ## Deploy to OneDrive
 
-1. Get the release files: `index.html`, `LICENSE`, `THIRD-PARTY-NOTICES.md`, `VERSION`, `SHA256SUMS`, and the archive `mytasker-<version>.zip` with the full installation (the folder `Ukoly` with all subfolders and these files in `app/`). Download them from the GitHub release, or run `make release` on a trusted computer (the files are then in `release/app/` and `release/`).
+1. Get the release files: `index.html`, `LICENSE`, `THIRD-PARTY-NOTICES.md`, `VERSION`, `SHA256SUMS`, and the archive `mytasker-<version>.zip` with the full installation (the folder `Ukoly` with all subfolders and these files in `app/`). Download them from the GitHub release, or run `make release` on a trusted computer (the files are then in `release/app/` and `release/`). Compare the SHA-256 of the archive with the value on the release page (`docs/operations.md` §2, "Admin check of a release").
 2. Extract the archive on OneDrive or SharePoint. Or make a folder, for example `Úkoly`, with these subfolders: `app`, `roles/ops`, `roles/checkpoints`, `data/ops`, `data/checkpoints`, `data/files`, `enroll` (`release/create-folders.sh <root>` makes them).
 3. Without the archive: copy the content of `release/app/` to `app/`.
 4. Set the permissions:
@@ -87,7 +87,7 @@ Each user opens `app/index.html` from the shared folder and unlocks the key with
 - All users can read all data. The data in the shared folder is not encrypted.
 - An admin can do everything, also replace the app file.
 - The time of a change comes from the computer of its author. The app cannot check it.
-- `app/index.html` is a supply-chain point. Copy only checked releases (`SHA256SUMS`).
+- `app/index.html` is a supply-chain point. Copy only checked releases (the SHA-256 of the archive on the release page, then `SHA256SUMS`).
 - All local HTML files in the browser share 1 storage origin (`file://`). The key file and the cache are encrypted.
 - Notifications show only while the app is open. No email or push.
 - A lost key or passphrase cannot be restored. The admin approves a new key.

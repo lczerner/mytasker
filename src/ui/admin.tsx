@@ -7,7 +7,7 @@ import { DATA, ENROLL_FORMAT, LIMITS, ROLES, SETTING_RANGES, type Settings } fro
 import { href, useApp } from './ctx';
 import { collator, fmtDateTime, fmtRelative, nFiles, nOpenTasksLoc, nTasks, opLabel, t, type Key } from './i18n';
 import { AuditPage, IntegrityPage } from './audit';
-import { Dialog, safeName, TagChip, useBusy } from './widgets';
+import { Dialog, safeName, TagChip, useBusy, useOnce } from './widgets';
 
 export function AdminPage({ page }: { page: string }) {
   const app = useApp();
@@ -40,6 +40,8 @@ function Users() {
   const app = useApp();
   const [removing, setRemoving] = useState<string | null>(null);
   const [revoking, setRevoking] = useState<{ keyId: string; userId: string } | null>(null);
+  // 1 write at a time: 2 fast clicks on a role button must not write 2 ops.
+  const [busy, once] = useOnce();
   const users = [...app.users.values()].sort((a, b) => (a.status === b.status ? collator.compare(a.name, b.name) : a.status === 'active' ? -1 : 1));
   const keys = Object.values(app.engine.state.scopes.roles?.key ?? {});
   return (
@@ -91,10 +93,10 @@ function Users() {
                   <td class="actions">
                     {!fixed && (
                       <>
-                        <button type="button" class="small" onClick={() => app.act('SetRole', { userId: u.id, role: u.role === 'admin' ? 'user' : 'admin' }, ROLES)}>
+                        <button type="button" class="small" disabled={busy} onClick={(e) => once(() => app.act('SetRole', { userId: u.id, role: u.role === 'admin' ? 'user' : 'admin' }, ROLES), e)}>
                           {u.role === 'admin' ? t('admin.makeUser') : t('admin.makeAdmin')}
                         </button>
-                        <button type="button" class="small" onClick={() => app.act('SetVerifier', { userId: u.id, verifier: !u.verifier }, ROLES)}>
+                        <button type="button" class="small" disabled={busy} onClick={(e) => once(() => app.act('SetVerifier', { userId: u.id, verifier: !u.verifier }, ROLES), e)}>
                           {u.verifier ? t('admin.verifierOff') : t('admin.verifierOn')}
                         </button>
                         <button type="button" class="small danger" onClick={() => setRemoving(u.id)}>
@@ -172,11 +174,11 @@ function RemoveUserDialog({ userId, onClose }: { userId: string; onClose: () => 
         <button type="button" onClick={onClose}>
           {t('dlg.cancel')}
         </button>
-        <button type="button" onClick={() => remove(false)}>
+        <button type="button" disabled={busy} onClick={() => remove(false)}>
           {t('admin.removeOnly')}
         </button>
         {open.length > 0 && (
-          <button type="button" class="danger" onClick={() => remove(true)}>
+          <button type="button" class="danger" disabled={busy} onClick={() => remove(true)}>
             {t('admin.removeAlsoTasks')}
           </button>
         )}
@@ -190,17 +192,57 @@ function RemoveUserDialog({ userId, onClose }: { userId: string; onClose: () => 
 function Enrollments() {
   const app = useApp();
   const [list, setList] = useState<EnrollmentEntry[] | null>(null);
+  // A new request file is not an op: a scan does not change app.version for it. Thus the page
+  // reads the list again at each poll interval (while the page is visible) and on the button.
+  // Only 1 read runs at a time. A request during a read starts 1 more read after it.
+  const [loading, setLoading] = useState(false);
+  const reading = useRef(false);
+  const again = useRef(false);
+  const live = useRef(true);
+  const load = async () => {
+    if (reading.current) {
+      again.current = true;
+      return;
+    }
+    reading.current = true;
+    setLoading(true);
+    try {
+      do {
+        again.current = false;
+        const l = await listEnrollments(app.storage, ENROLL_FORMAT).catch(() => [] as EnrollmentEntry[]);
+        if (live.current) setList(l);
+      } while (again.current && live.current);
+    } finally {
+      reading.current = false;
+      if (live.current) setLoading(false);
+    }
+  };
   useEffect(() => {
-    void listEnrollments(app.storage, ENROLL_FORMAT)
-      .then(setList)
-      .catch(() => setList([]));
+    void load();
   }, [app.version]);
+  useEffect(() => {
+    const id = setInterval(() => {
+      if (document.visibilityState === 'visible') void load();
+    }, Math.max(5, app.settings.pollSeconds) * 1000);
+    return () => clearInterval(id);
+  }, [app.settings.pollSeconds]);
+  useEffect(
+    () => () => {
+      live.current = false;
+    },
+    [],
+  );
   const keys = app.engine.state.scopes.roles?.key ?? {};
   const active = [...app.users.values()].filter((u) => u.status === 'active').sort((a, b) => collator.compare(a.name, b.name));
   return (
     <section class="page">
       <h1>{t('admin.enroll')}</h1>
       <p class="note">{t('admin.enrollCompare')}</p>
+      <p>
+        <button type="button" class="small" disabled={loading} onClick={() => void load()}>
+          {t('admin.enrollRefresh')}
+        </button>
+      </p>
       {list === null ? (
         <p class="muted">{t('gate.loading')}</p>
       ) : list.length === 0 ? (
@@ -277,6 +319,8 @@ function TagsAdmin() {
   const [rename, setRename] = useState<{ id: string; name: string } | null>(null);
   const [merge, setMerge] = useState<string | null>(null);
   const [del, setDel] = useState<{ id: string; name: string } | null>(null);
+  // 1 write at a time: rename, delete and merge.
+  const [busy, once] = useOnce();
   const counts = useMemo(() => {
     const m = new Map<string, number>();
     for (const v of app.views.values()) if (v.status !== 'deleted') for (const tg of v.tags) m.set(tg.id, (m.get(tg.id) ?? 0) + 1);
@@ -303,13 +347,17 @@ function TagsAdmin() {
                   {rename?.id === tg.id ? (
                     <form
                       class="row"
-                      onSubmit={async (e) => {
+                      onSubmit={(e) => {
                         e.preventDefault();
-                        if ((await app.act('RenameTag', { id: tg.id, name: rename.name.trim() })) !== 'rejected') setRename(null);
+                        void once(async () => {
+                          if ((await app.act('RenameTag', { id: tg.id, name: rename.name.trim() })) !== 'rejected') setRename(null);
+                        });
                       }}
                     >
                       <input type="text" aria-label={t('admin.tagRename')} value={rename.name} maxLength={LIMITS.tagName} onInput={(e) => setRename({ ...rename, name: (e.target as HTMLInputElement).value })} />
-                      <button type="submit">{t('task.save')}</button>
+                      <button type="submit" disabled={busy}>
+                        {t('task.save')}
+                      </button>
                       <button type="button" class="link" onClick={() => setRename(null)}>
                         {t('task.cancel')}
                       </button>
@@ -342,7 +390,7 @@ function TagsAdmin() {
             <button type="button" onClick={() => setDel(null)}>
               {t('dlg.cancel')}
             </button>
-            <button type="button" class="danger" onClick={async () => (await app.act('DeleteTag', { id: del.id }), setDel(null))}>
+            <button type="button" class="danger" disabled={busy} onClick={(e) => once(async () => (await app.act('DeleteTag', { id: del.id }), setDel(null)), e)}>
               {t('admin.tagDelete')}
             </button>
           </div>
@@ -355,7 +403,7 @@ function TagsAdmin() {
               .filter((x) => x.id !== merge)
               .map((x) => (
                 <li key={x.id}>
-                  <button type="button" onClick={async () => (await app.act('MergeTag', { id: merge, into: x.id }), setMerge(null))}>
+                  <button type="button" disabled={busy} onClick={(e) => once(async () => (await app.act('MergeTag', { id: merge, into: x.id }), setMerge(null)), e)}>
                     {x.name}
                   </button>
                 </li>
@@ -386,14 +434,16 @@ function SettingsAdmin() {
     setS(next);
     setDirty(true);
   };
-  const save = async () => {
-    for (const k of Object.keys(s) as (keyof Settings)[]) {
-      if (JSON.stringify(s[k]) === JSON.stringify(app.settings[k])) continue;
-      if ((await app.act('SetSetting', { key: k, value: s[k] }, ROLES)) === 'rejected') return;
-    }
-    setDirty(false);
-    app.toast(t('msg.saved'), 'ok');
-  };
+  const [busy, once] = useOnce();
+  const save = () =>
+    once(async () => {
+      for (const k of Object.keys(s) as (keyof Settings)[]) {
+        if (JSON.stringify(s[k]) === JSON.stringify(app.settings[k])) continue;
+        if ((await app.act('SetSetting', { key: k, value: s[k] }, ROLES)) === 'rejected') return;
+      }
+      setDirty(false);
+      app.toast(t('msg.saved'), 'ok');
+    });
   return (
     <section class="page">
       <h1>{t('admin.settings')}</h1>
@@ -421,7 +471,7 @@ function SettingsAdmin() {
           </div>
         </fieldset>
         <div class="row">
-          <button type="submit" class="primary">
+          <button type="submit" class="primary" disabled={busy}>
             {t('task.save')}
           </button>
         </div>
@@ -473,6 +523,7 @@ function Checkpoints() {
 
 function Trash() {
   const app = useApp();
+  const [busy, once] = useOnce();
   const deleted = [...app.views.values()].filter((v) => v.status === 'deleted').sort((a, b) => ((a.deletedAt ?? '') < (b.deletedAt ?? '') ? 1 : -1));
   return (
     <section class="page">
@@ -487,7 +538,7 @@ function Trash() {
             <li key={v.id}>
               <a href={href(['admin', 'trash'], { task: v.id })}>{v.title}</a>{' '}
               <span class="muted small">{t('admin.deletedBy', { name: app.userName(v.deletedBy), when: v.deletedAt ? fmtRelative(v.deletedAt, app.now) : '' })}</span>{' '}
-              <button type="button" class="small" onClick={() => app.act('RestoreTask', { id: v.id, from: 'deleted' })}>
+              <button type="button" class="small" disabled={busy} onClick={(e) => once(() => app.act('RestoreTask', { id: v.id, from: 'deleted' }), e)}>
                 {t('act.RestoreTask')}
               </button>
             </li>

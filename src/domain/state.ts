@@ -2,7 +2,7 @@
 // Copyright 2026, Lukáš Czerner <lukas@czerner.cz>
 // Read functions on the replayed state. Pure; used by the replay and by the UI.
 
-import type { Entity, OpMeta, State } from 'oplog-core';
+import type { Entity, OpMeta, State, TrustRoot } from 'oplog-core';
 import { DATA, DEFAULT_SETTINGS, ROLES, type Settings } from './constants';
 
 export const rolesOf = (s: State) => s.scopes[ROLES] ?? {};
@@ -14,6 +14,27 @@ export const userIsAdmin = (s: State, userId: string): boolean => {
   const u = userOf(s, userId);
   return u?.status === 'active' && u.role === 'admin';
 };
+/**
+ * The access of the user of this app instance, from the own key (data-model §3, §9):
+ * - 'userRemoved': the owner of the key is not an active user (RemoveUser).
+ * - 'keyRevoked': the key has a cutoff (RevokeKey, or a cutoff in the trust root), or the state
+ *   does not know the key (for example, a root key that the trust root does not contain now).
+ * - 'active': the key can sign new ops.
+ * The app shows a notice for the first 2 values: all writes fail, but the user can read.
+ * `trustRoot` gives the cutoffs of the root keys. The state does not contain them (rootState). Give
+ * the trust root that the engine uses now (`engine.trustRoot`), not the known (confirmed) copy:
+ * the replay takes the root cutoffs from the current trust root, also before an admin confirms it.
+ */
+export type OwnAccess = 'active' | 'keyRevoked' | 'userRemoved';
+
+export function ownAccess(s: State, keyId: string, trustRoot: TrustRoot | null = null): OwnAccess {
+  const k = rolesOf(s).key?.[keyId];
+  if (!k) return 'keyRevoked';
+  if (!userIsActive(s, k.userId as string)) return 'userRemoved';
+  if (k.cutoff || trustRoot?.roots.some((r) => r.keyId === keyId && r.cutoffs)) return 'keyRevoked';
+  return 'active';
+}
+
 export const userIsVerifier = (s: State, userId: string): boolean => {
   const u = userOf(s, userId);
   return u?.status === 'active' && u.verifier === true;

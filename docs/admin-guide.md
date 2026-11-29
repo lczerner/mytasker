@@ -17,11 +17,12 @@ Obrazovky pro správu najdete v levém panelu pod nadpisem **Správa**. Ostatní
 
 ### Složka a oprávnění na OneDrive
 
-1. Rozbalte archiv vydání `mytasker-<verze>.zip`. Jako cíl zvolte svou složku OneDrive (nebo synchronizovanou složku SharePointu), ne novou složku podle názvu archivu. Vznikne složka `Ukoly`. Můžete ji přejmenovat, například na `Úkoly`.
-2. Zkontrolujte, že složka obsahuje podsložky `app`, `roles/ops`, `roles/checkpoints`, `data/ops`, `data/checkpoints`, `data/files` a `enroll`. Bez archivu je vytvořte ručně.
-3. Ve složce `app` musí být soubory vydání: `index.html`, `LICENSE`, `THIRD-PARTY-NOTICES.md`, `VERSION` a `SHA256SUMS`. Archiv je obsahuje. Bez archivu je tam zkopírujte.
-4. Nastavte oprávnění podle seznamu pod tímto postupem.
-5. Sdílejte složku s týmem. Každý si ji musí synchronizovat na svůj počítač.
+1. Ověřte archiv vydání `mytasker-<verze>.zip` (postup v kapitole 9, kroky 2 a 3). Když se kontrolní součet liší, archiv nepoužívejte.
+2. Rozbalte archiv. Jako cíl zvolte svou složku OneDrive (nebo synchronizovanou složku SharePointu), ne novou složku podle názvu archivu. Vznikne složka `Ukoly`. Můžete ji přejmenovat, například na `Úkoly`.
+3. Zkontrolujte, že složka obsahuje podsložky `app`, `roles/ops`, `roles/checkpoints`, `data/ops`, `data/checkpoints`, `data/files` a `enroll`. Bez archivu je vytvořte ručně.
+4. Ve složce `app` musí být soubory vydání: `index.html`, `LICENSE`, `THIRD-PARTY-NOTICES.md`, `VERSION` a `SHA256SUMS`. Archiv je obsahuje. Bez archivu je tam zkopírujte.
+5. Nastavte oprávnění podle seznamu pod tímto postupem.
+6. Sdílejte složku s týmem. Každý si ji musí synchronizovat na svůj počítač.
 
 Oprávnění ke složkám:
 
@@ -40,7 +41,7 @@ Oprávnění ke složkám:
 ## 3. Schválení nového uživatele
 
 1. Uživatel odešle žádost podle kapitoly 2 nápovědy a sdělí vám otisk.
-2. Otevřete **Správa → Žádosti**.
+2. Otevřete **Správa → Žádosti**. Nová žádost se v seznamu objeví sama po synchronizaci OneDrive. Když ji ještě nevidíte, klikněte na **Načíst žádosti znovu**.
 3. Porovnejte otisk v žádosti s otiskem od uživatele, znak po znaku. Otisk si nechte sdělit telefonem nebo osobně, ne e-mailem ani chatem.
 4. V poli **Schválit jako** zvolte pro nového člověka **Nový uživatel**. Když stávající uživatel ztratil klíč nebo má nový počítač, zvolte **Nový klíč pro uživatele …**.
 5. Klikněte na **Schválit**.
@@ -131,8 +132,10 @@ Stav změny:
 ### Vrácení změny
 
 1. V Auditu nebo v Historii úkolu klikněte u změny na **Vrátit**.
-2. Dialog ukáže, jaké hodnoty budou po vrácení. Když tyto hodnoty mezitím upravila jiná, pozdější změna, dialog ji ukáže. Vrácení tuto pozdější změnu přepíše. Zkontrolujte to.
+2. Dialog ukáže každé pole, které vrácení změní: hodnotu teď a hodnotu po vrácení. Když tyto hodnoty mezitím upravila jiná, pozdější změna, dialog ji ukáže. Vrácení tuto pozdější změnu přepíše. Zkontrolujte to.
 3. Klikněte na **Vrátit změnu**.
+
+> Pozor na vrácení starého přidání nebo odebrání řešitele. Aplikace pak stav úkolu odvodí znovu z řešitelů. Hotový nebo zkontrolovaný úkol tak může mít znovu stav **Nový** nebo **Přiřazeno** a ztratí údaje o dokončení a kontrole (kdo a kdy). Dialog na to upozorní. Pokud tuto změnu nechcete, změnu nevracejte a upravte úkol ručně.
 
 Vrácení je nová změna. Původní změna v Auditu zůstane. Vrácení lze také vrátit. Některé změny vrátit nejde (například schválení uživatele nebo odvolání klíče). Použijte opačnou akci.
 
@@ -166,9 +169,10 @@ Nejčastější případy:
 ## 9. Aktualizace aplikace
 
 1. Získejte soubory nového vydání: složku `Ukoly/app` z archivu `mytasker-<verze>.zip`, nebo jednotlivé soubory vydání.
-2. Ověřte kontrolní součty podle souboru `SHA256SUMS`, například příkazem `sha256sum -c SHA256SUMS` (Linux, macOS) nebo `Get-FileHash` (Windows PowerShell).
-3. Zkopírujte soubory do `app/` ve sdílené složce a přepište staré. **Soubor `trust-root.json` nemažte ani nepřepisujte.** Balíček ho neobsahuje.
-4. Uživatelé načtou novou verzi, když stránku obnoví (F5). Verze je vidět v dolní liště.
+2. Spočítejte kontrolní součet SHA-256 staženého archivu: `sha256sum mytasker-<verze>.zip` (Linux), `shasum -a 256 mytasker-<verze>.zip` (macOS) nebo `Get-FileHash mytasker-<verze>.zip` (Windows PowerShell). Porovnejte ho s hodnotou na stránce vydání a s hodnotou, kterou vám správce vydání poslal jinou cestou (e-mail, chat). Když se liší, archiv nepoužívejte.
+3. Po rozbalení ověřte soubory podle `SHA256SUMS`: `sha256sum -c SHA256SUMS` ve složce `app` (Linux), `shasum -a 256 -c SHA256SUMS` (macOS). Všechny soubory musí mít výsledek `OK`. Ve Windows spusťte v PowerShellu `Get-FileHash <soubor>` pro každý ze 4 souborů a porovnejte hodnotu s řádkem v `SHA256SUMS` (velikost písmen nehraje roli). Soubor `VERSION` nesmí obsahovat `TEST BUILD` ani `-dirty`.
+4. Zkopírujte soubory do `app/` ve sdílené složce a přepište staré. **Soubor `trust-root.json` nemažte ani nepřepisujte.** Balíček ho neobsahuje.
+5. Uživatelé načtou novou verzi, když stránku obnoví (F5). Verze je vidět v dolní liště.
 
 > Soubor `app/index.html` je místo, kde by útočník mohl aplikaci podvrhnout. Do složky `app` smí zapisovat jen správci. Nový soubor kopírujte jen z ověřeného vydání.
 

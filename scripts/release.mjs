@@ -5,6 +5,15 @@
 // the full installation release/mytasker-<version>.zip (the folder skeleton with these files in app/),
 // and the SBOMs in release/sbom/ (runtime + build, CycloneDX).
 // Copy the CONTENT of release/app/ into <SharedRoot>/app/ (admins only), or extract the archive.
+//
+// A release must be reproducible from the tag. Thus the script stops if the git tree is not
+// clean (a changed tracked file, or an untracked file that git does not ignore), or if HEAD is
+// not exactly the commit of the tag v<version of package.json>. At the end, it prints the
+// SHA-256 of the archive. The maintainer publishes this value on the release page.
+//
+// RELEASE_UNTAGGED=1 permits a dirty tree or an untagged HEAD, for local tests only (make
+// test-folder). Such a package is not a release: VERSION says so, and the archive name ends
+// with "-test".
 import { createHash } from 'node:crypto';
 import { execFileSync, execSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
@@ -21,21 +30,50 @@ if (linked === null || linked !== real('../oplog-core') || real(process.env.OPLO
   console.error('release: a release uses only ../oplog-core. Run unset OPLOG_CORE_DIR, then make oplog-core-link.');
   process.exit(1);
 }
+const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
+const git = (...args) => execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+const tag = `v${pkg.version}`;
+const problems = [];
+// Untracked files that git does not ignore count: the build can read them (for example src/x.js).
+const status = git('status', '--porcelain', '--untracked-files=all');
+if (status) problems.push(`the git tree is not clean:\n${status.split('\n').slice(0, 10).join('\n')}`);
+let tagCommit = '';
+try {
+  tagCommit = git('rev-parse', '--verify', '--quiet', `refs/tags/${tag}^{commit}`);
+} catch {
+  // No such tag.
+}
+const head = git('rev-parse', 'HEAD');
+if (!tagCommit) problems.push(`the tag ${tag} does not exist`);
+else if (tagCommit !== head) problems.push(`HEAD (${head.slice(0, 12)}) is not the commit of the tag ${tag} (${tagCommit.slice(0, 12)})`);
+const test = problems.length > 0;
+if (test && process.env.RELEASE_UNTAGGED !== '1') {
+  console.error(`release: refused. A release must be built from a clean tree at the tag ${tag}.`);
+  for (const p of problems) console.error(`  - ${p}`);
+  console.error('For a local test package only, set RELEASE_UNTAGGED=1 (make test-folder does this).');
+  process.exit(1);
+}
+if (test) console.warn(`release: RELEASE_UNTAGGED=1: a TEST package, NOT A RELEASE:\n  - ${problems.join('\n  - ')}`);
 // The release and its SBOM must use exactly the pinned oplog-core code (.oplog-core-ref).
 execSync('node scripts/oplog-core-ref.mjs check', { stdio: 'inherit' });
 execSync('npm run build', { stdio: 'inherit' });
 // The SBOMs of this release (release/sbom/), with their checks (runtime packages and notices).
 execSync('node scripts/sbom.mjs cyclonedx', { stdio: 'inherit' });
-const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
 // The same helper as the build: VERSION and the information bar show the same commit.
 const commit = gitCommit();
+// The checks above ran before the build. The build must not change the tree.
+if (!test && commit.endsWith('-dirty')) {
+  console.error(`release: refused. The tree changed during the build (${commit}).`);
+  process.exit(1);
+}
 mkdirSync('release/app', { recursive: true });
 const files = ['index.html', 'LICENSE', 'THIRD-PARTY-NOTICES.md'];
 copyFileSync('dist/index.html', 'release/app/index.html');
 copyFileSync('LICENSE', 'release/app/LICENSE');
 copyFileSync('THIRD-PARTY-NOTICES.md', 'release/app/THIRD-PARTY-NOTICES.md');
-writeFileSync('release/app/VERSION', `${pkg.version} (${commit})\n`);
-const sums = files.map((f) => `${createHash('sha256').update(readFileSync(`release/app/${f}`)).digest('hex')}  ${f}`);
+writeFileSync('release/app/VERSION', `${pkg.version} (${commit})${test ? ' TEST BUILD, NOT A RELEASE' : ''}\n`);
+// SHA256SUMS covers VERSION too. It does not cover itself.
+const sums = [...files, 'VERSION'].map((f) => `${createHash('sha256').update(readFileSync(`release/app/${f}`)).digest('hex')}  ${f}`);
 writeFileSync('release/app/SHA256SUMS', sums.join('\n') + '\n');
 console.log(`release/app: version ${pkg.version} (${commit}), sha256 ${sums[0].split(' ')[0]}`);
 
@@ -56,9 +94,13 @@ try {
     }
   };
   walk(ROOT);
-  const archive = `release/mytasker-${pkg.version}.zip`;
-  writeFileSync(archive, zip(entries));
+  const archive = `release/mytasker-${pkg.version}${test ? '-test' : ''}.zip`;
+  const data = zip(entries);
+  writeFileSync(archive, data);
   console.log(`${archive}: ${entries.length} entries, folder ${ROOT}/`);
+  // Publish this value on the release page. The admin compares it with the downloaded archive.
+  console.log(`SHA-256 of the archive: ${createHash('sha256').update(data).digest('hex')}  ${archive.slice('release/'.length)}`);
+  if (test) console.warn('This package is a TEST package, NOT A RELEASE. Do not distribute it.');
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }
