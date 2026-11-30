@@ -7,7 +7,7 @@ Status: complete for version 0.1 (Phase 6). A `Q-` number refers to `docs/open-q
 | Asset | Where |
 |---|---|
 | Task data (all tasks, comments, attachments) | Shared OneDrive folder, not encrypted |
-| Signing keys of the users | Key files in personal folders, wrapped with the passphrase |
+| Signing keys of the users | 1 master key file of each user for all apps, in a personal folder, encrypted with the passphrase (ADR 0016) |
 | The app (`app/index.html`) and the trust root | `app/` in the shared folder |
 | Local cache | IndexedDB of the `file://` origin, encrypted |
 
@@ -45,7 +45,7 @@ An XSS in this app can use the unlocked signing key. It can then write ops in th
 
 On 2026-11-19 I tested Chromium 155: all local HTML files share 1 storage origin (`file://`). Thus each local HTML file that a user opens can read the IndexedDB and `localStorage` data of this app. The protections:
 
-1. The key file and the cache are encrypted with keys from the passphrase (ADR 0006).
+1. The master key file is encrypted with a key from the passphrase. The cache and the per-user data are encrypted with keys that the app derives from the master secret (ADR 0006, ADR 0016). The copy of the master key file is in the database `oplog-keys` of all apps on `oplog-core`.
 2. The signing key is a non-extractable `CryptoKey` in the memory of the app page only.
 3. **The app stores the folder handle** in IndexedDB, so the user does not select the folder at each start. **Accepted risk** (owner, 2026-11-19, Q-22): any local HTML file can read the handle and ask for write permission to the shared folder. The dialog then shows the name of our folder. If the user grants it, that page can change or delete files in the shared folder, and on an admin computer it can replace `app/index.html`. Item 5 of §3 decreases the risk: the app does not let users attach or download files that run as pages. A residual path stays: an HTML file inside a ZIP attachment, or an HTML file from another source, such as email or the web.
 4. `localStorage` contains only view settings (filters, board or table, the language of the UI).
@@ -66,5 +66,6 @@ On 2026-11-19 I tested Chromium 155: all local HTML files share 1 storage origin
 - **The app file is a supply-chain point.** A changed `app/index.html` can steal passphrases. `app/SHA256SUMS` (it covers `VERSION` too) shows a change after the download, but it comes from the same source as the files. The reference is the SHA-256 of the archive that the maintainer publishes on the release page and also sends to the admins through a second channel. The admin compares it before the installation or the update (`docs/operations.md` §2). `make release` builds only from a clean tree at the release tag. Only admins can write to `app/`.
 - **The `file://` storage origin** is shared (§4).
 - **XSS** can use the unlocked key (§3).
-- **Key loss.** A user who loses the key file or the passphrase cannot write. The admin revokes the old key (**Odvolat klíč**) and approves a new key. For a root admin, see `docs/operations.md` §4.2.
+- **Key loss.** A user who loses the key file or the passphrase cannot write. The admin revokes the old key (**Odvolat klíč**) and approves a new key. For a root admin, see `docs/operations.md` §4.2. The master key file is for all apps of the user (ADR 0016): after a loss, the admin of each app must revoke the key of that app.
+- **1 passphrase for all apps.** The master key file protects the keys of the user in all apps on `oplog-core`. Each app that unlocks it can derive the keys of all apps. If an attacker controls 1 app at run time (for example with a replaced `index.html`), the attacker can get the keys of the user in all apps. The signatures of the apps stay separate: an op of 1 app is not valid in another app.
 - **Notifications** show only while the app is open (ADR 0013).

@@ -34,7 +34,7 @@ Oprávnění ke složkám:
 
 1. Otevřete `app/index.html` v Edge nebo Chrome (verze 137 nebo novější) a vyberte hlavní složku.
 2. Aplikace nenajde kořen důvěry a nabídne **Vytvořit novou instalaci**.
-3. Zadejte jméno a heslo, uložte soubor s klíčem do své osobní složky a potvrďte. Aplikace zapíše `app/trust-root.json`.
+3. Zadejte jméno a heslo, uložte soubor s klíčem do své osobní složky a potvrďte. Aplikace zapíše `app/trust-root.json`. Pokud už v tomto prohlížeči máte soubor s klíčem z jiné aplikace, klikněte na **Vytvořit instalaci s tímto klíčem**. Aplikace ukáže **Nová instalace s vaším klíčem**. Zadejte heslo a klikněte znovu na **Vytvořit instalaci s tímto klíčem**. Nový klíč nevytváříte.
 4. Zapište si **otisk kořene důvěry**, který aplikace ukazuje na úvodní obrazovce. Uživatelé si ho mohou ověřit u vás.
 5. Co nejdříve přidejte **druhého správce** (kapitoly 3 a 4) a nechte ho zapsat do kořene důvěry jako druhého hlavního správce (`docs/operations.md`). Když přijdete o klíč a nebude jiný správce, správa se zastaví, dokud někdo ručně neupraví soubor `app/trust-root.json`.
 

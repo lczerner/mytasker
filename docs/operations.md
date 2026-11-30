@@ -118,6 +118,8 @@ Use this after the installation, so that the loss of 1 root key does not stop th
 
 ### 4.2 Replace a lost or stolen root key
 
+The key file of a user is 1 master key file for all apps on `oplog-core` (ADR 0016). If the user loses it or its passphrase, or if somebody else gets it, the user needs a new key file. Then replace or revoke the key in each app of the user.
+
 A root key cannot be revoked with an op. A person with write access to `app/` does this. No approval in the app is necessary: the app knows a root key from `app/trust-root.json` alone.
 
 1. Find the last trusted `seq` of the old key in each scope (`roles` and `data`):

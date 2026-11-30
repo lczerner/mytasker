@@ -1,6 +1,6 @@
 # 0006. Passphrase-wrapped key file and encrypted local cache
 
-- Status: accepted (same as in the earlier app of the owner)
+- Status: accepted (same as in the earlier app of the owner). The key file (decision 1) and the key that wraps the cache key are replaced by ADR 0016 (master key file).
 - Date: 2026-11-19
 
 ## Context

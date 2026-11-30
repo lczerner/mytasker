@@ -50,7 +50,7 @@ describe('known trust roots of the folders', () => {
   it('saveCache writes the known trust root only when it gets the folder (first start, confirmation), not on a normal save', async () => {
     const t = await team();
     const kek = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['wrapKey', 'unwrapKey']);
-    const u = { keyFile: { keyId: t.admin.keyId }, kek } as unknown as Parameters<typeof saveCache>[1];
+    const u = { keyId: t.admin.keyId, cacheKek: kek } as unknown as Parameters<typeof saveCache>[1];
     const x = folder('X');
     await saveKnownTrustRoot(x, tr('u-old'));
     const e = new Engine(t.storage, domain);
