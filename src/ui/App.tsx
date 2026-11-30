@@ -5,15 +5,17 @@ import { AuthError, SupersededError, type AuditStatus, type Engine, type Storage
 import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { DATA } from '../domain/constants';
 import { buildSearchIndex } from '../domain/search';
-import { rolesOf, settingsOf, userIsAdmin, userIsVerifier } from '../domain/state';
+import { ownAccess, rolesOf, settingsOf, userIsAdmin, userIsVerifier } from '../domain/state';
 import { buildTaskViews, dueState } from '../domain/view';
 import { AdminPage } from './admin';
 import { HelpPage } from './Help';
-import { Ctx, focusTask, href, parseRoute, type AppCtx, type Me, type Model, type Toast, type UserInfo } from './ctx';
+import { Ctx, focusTask, href, parseRoute, useApp, type AppCtx, type Me, type Model, type Toast, type UserInfo } from './ctx';
 import { NewTaskDialog } from './dialogs';
+import { ErrorBoundary } from './ErrorBoundary';
 import { Footer } from './Footer';
 import { Bell, StartBanner, useNotifications, type UserData } from './Notifications';
-import { collator, fmtRelative, t, type Key } from './i18n';
+import { collator, fmtRelative, quote, t, type Key } from './i18n';
+import { writeResult } from './write-result';
 import { LangButton, useLang } from './lang';
 import { baseTasks, TaskList, type ListKind } from './TaskList';
 import { TaskPanel } from './TaskPanel';
@@ -51,6 +53,22 @@ export interface AppProps {
   /** Demo only: switch the demo user. */
   demoUsers?: { id: string; name: string }[];
   onDemoUser?: (id: string) => void;
+}
+
+/**
+ * Controls outside the task panel that leave the task: links in the app, task cards, and the
+ * controls with `data-leaves-task` (they open another task later, for example "+ Nový úkol").
+ */
+const LEAVES_TASK = 'a[href^="#/"], [data-task], [data-leaves-task]';
+/** Controls that do something themselves (for example lock, language, refresh). */
+const CONTROL = 'button, input, select, textarea, label, summary, a[href], [role=button]';
+
+/** Unsaved = a text field of the task panel differs from its original value (data-orig). */
+function hasUnsavedText(drawer: Element | null): boolean {
+  if (!drawer) return false;
+  return [...drawer.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('textarea, input[type=text], input[type=url]')].some(
+    (f) => !f.closest('.picker') && f.value.trim() !== (f.dataset.orig ?? '').trim(),
+  );
 }
 
 export function App(props: AppProps) {
@@ -173,12 +191,11 @@ export function App(props: AppProps) {
     act: async (type, payload, scope = DATA): Promise<AuditStatus> => {
       try {
         const env = await engine.write(me.signer, scope, type, payload, { allowSuperseded: true });
-        // An opId is unique only for 1 author key: compare the key too.
-        const a = engine.audit.find((x) => x.opId === env.opId && x.authorKeyId === env.authorKeyId);
+        const r = writeResult(engine.audit, env.opId, env.authorKeyId);
         bump();
-        if (a?.status === 'superseded') toast(t('msg.superseded'), 'info');
-        else if (a?.status === 'applied') toast(t('task.saved'), 'ok');
-        return a?.status ?? 'applied';
+        if (r.status === 'rejected') console.warn(type, 'not applied after the write:', r.entry?.reason ?? 'no audit entry');
+        if (r.toast) toast(t(r.toast.key), r.toast.kind);
+        return r.status;
       } catch (e) {
         // The reasons of the engine are English and technical: show a general Czech text (details in the console).
         console.warn(type, (e as Error).message);
@@ -207,8 +224,9 @@ export function App(props: AppProps) {
   };
 
   // A click outside the task panel closes it (owner request). Exceptions: a click on another task
-  // (it opens that task), a click in a dialog or a message, a selection that started in the panel,
-  // and unsaved text in the panel (then a message, and the panel stays open).
+  // (it opens that task), a click in a dialog or a message, a selection that started in the panel.
+  // If the panel has unsaved text, the panel stays open. A click that leaves the task (a link, another
+  // task) does nothing, and the app shows a message. Other controls (lock, language, refresh) work.
   useEffect(() => {
     let downInside = false;
     const down = (e: PointerEvent) => {
@@ -217,18 +235,28 @@ export function App(props: AppProps) {
     const click = (e: MouseEvent) => {
       const startedInside = downInside;
       downInside = false;
-      // Keyboard clicks (Enter, Space) have detail 0: keyboard users close the panel with Esc.
-      if (e.detail === 0) return;
       const el = e.target as Element | null;
       const drawer = document.querySelector('.drawer');
-      if (!drawer || !el?.closest || !el.isConnected || startedInside || el.closest('.drawer, dialog, .toasts, .notif-pop, [data-task]')) return;
+      if (!drawer || !el?.closest || !el.isConnected || el.closest('.drawer, dialog, .toasts')) return;
+      if (!parseRoute(location.hash).query.task) return;
+      const unsaved = hasUnsavedText(drawer);
+      // Unsaved text: stop each click that leaves the task. This applies also to a keyboard click
+      // (detail 0) and to a link in the notification list.
+      if (unsaved && el.closest(LEAVES_TASK)) {
+        // Capture phase on the document: this stops the link and the handlers of the clicked control.
+        e.preventDefault();
+        e.stopPropagation();
+        return toast(t('task.unsaved'), 'info');
+      }
+      // Keyboard clicks (Enter, Space) have detail 0: keyboard users close the panel with Esc.
+      if (e.detail === 0 || startedInside || el.closest('.notif-pop')) return;
       const r = parseRoute(location.hash);
-      if (!r.query.task) return;
-      // Unsaved = a text field of the panel differs from its original value (data-orig).
-      const unsaved = [...drawer.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('textarea, input[type=text], input[type=url]')].some(
-        (f) => !f.closest('.picker') && f.value.trim() !== (f.dataset.orig ?? '').trim(),
-      );
-      if (unsaved) return toast(t('task.unsaved'), 'info');
+      if (unsaved) {
+        if (el.closest(CONTROL)) return; // the control works, and the panel stays open
+        return toast(t('task.unsaved'), 'info');
+      }
+      // A click on another task opens that task.
+      if (el.closest('[data-task]')) return;
       const { task: id, ...q } = r.query;
       location.hash = href(r.path, q);
       focusTask(id);
@@ -252,6 +280,7 @@ export function App(props: AppProps) {
         return;
       }
       if (e.key === 'Escape' && !typing && !document.querySelector('dialog[open]') && parseRoute(location.hash).query.task) {
+        if (hasUnsavedText(document.querySelector('.drawer'))) return toast(t('task.unsaved'), 'info');
         const r = parseRoute(location.hash);
         const { task: id, ...q } = r.query;
         location.hash = href(r.path, q);
@@ -259,6 +288,11 @@ export function App(props: AppProps) {
         return;
       }
       if (typing || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
+      // N (a new task opens after the dialog) and ? (help) leave the task: not with unsaved text.
+      if ((e.key === 'n' || e.key === 'N' || e.key === '?') && hasUnsavedText(document.querySelector('.drawer'))) {
+        e.preventDefault();
+        return toast(t('task.unsaved'), 'info');
+      }
       if (e.key === 'n' || e.key === 'N') {
         e.preventDefault();
         setNewTask(true);
@@ -287,6 +321,21 @@ export function App(props: AppProps) {
     <Ctx.Provider value={ctx}>
       <Shell {...props} ctx={ctx} overdueMine={overdueMine} count={count} issues={issues} myName={myName} page={page} listKinds={listKinds} search={search} setHash={setHash} newTask={newTask} setNewTask={setNewTask} toasts={toasts} refresh={refresh} updated={updated} hash={hash} />
     </Ctx.Provider>
+  );
+}
+
+/**
+ * A notice when the own key is revoked or the own user is removed (also by another admin while the
+ * app is open: the app checks after each scan). Then each write fails: the notice tells the reason.
+ */
+function AccessNotice() {
+  const ctx = useApp();
+  const access = useMemo(() => ownAccess(ctx.engine.state, ctx.me.keyId, ctx.engine.trustRoot), [ctx.version, ctx.me.keyId]);
+  if (access === 'active') return null;
+  return (
+    <p class="warn trust-banner access-banner" role="alert">
+      {access === 'userRemoved' ? t('access.removed') : t('access.revoked', { lock: quote(t('top.lock')), other: quote(t('gate.unlock.other')), create: quote(t('gate.key.new')) })}
+    </p>
   );
 }
 
@@ -338,6 +387,7 @@ function Shell(props: ShellProps) {
           {t('trust.changedAdmin')} <a href="#/admin/integrity">{t('admin.integrity')}</a>
         </p>
       )}
+      <AccessNotice />
       <header class="top">
         <a class="brand" href="#/all">
           <span aria-hidden="true">✓</span> {t('appName')}
@@ -365,7 +415,7 @@ function Shell(props: ShellProps) {
             }}
           />
         </form>
-        <button type="button" class="primary" onClick={() => setNewTask(true)} title="N">
+        <button type="button" class="primary" data-leaves-task onClick={() => setNewTask(true)} title="N">
           + {t('top.new')}
         </button>
         <button type="button" onClick={() => refresh('full')} aria-label={t('top.refresh')} title={t('top.refresh')}>
@@ -449,17 +499,24 @@ function Shell(props: ShellProps) {
           <p class="side-foot muted small">{t('top.updated', { when: fmtRelative(new Date(updated).toISOString(), now) })}</p>
         </nav>
         <main id="main" tabIndex={-1} data-route={hash}>
-          {listKinds.includes(page as ListKind) ? (
-            <TaskList kind={page as ListKind} />
-          ) : page === 'admin' ? (
-            <AdminPage page={route.path[1] ?? 'users'} />
-          ) : page === 'help' ? (
-            <HelpPage guide={route.path[1] === 'admin' ? 'admin' : 'user'} />
-          ) : (
-            <TaskList kind="all" />
-          )}
+          {/* An error in a page (for example the audit page) leaves the shell usable. Another page removes the message. */}
+          <ErrorBoundary resetKey={route.path.join('/')}>
+            {listKinds.includes(page as ListKind) ? (
+              <TaskList kind={page as ListKind} />
+            ) : page === 'admin' ? (
+              <AdminPage page={route.path[1] ?? 'users'} />
+            ) : page === 'help' ? (
+              <HelpPage guide={route.path[1] === 'admin' ? 'admin' : 'user'} />
+            ) : (
+              <TaskList kind="all" />
+            )}
+          </ErrorBoundary>
         </main>
-        {route.query.task && <TaskPanel key={route.query.task} id={route.query.task} />}
+        {route.query.task && (
+          <ErrorBoundary key={route.query.task} kind="drawer" onClose={() => ctx.setQuery({ task: undefined })}>
+            <TaskPanel id={route.query.task} />
+          </ErrorBoundary>
+        )}
       </div>
       {newTask && <NewTaskDialog onClose={() => setNewTask(false)} />}
       <Footer helpHref={href(['help'])} />

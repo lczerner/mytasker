@@ -408,7 +408,7 @@ The client computes the notifications from the state and the audit log at each r
 
 | Kind | For | Source | ID |
 |---|---|---|---|
-| Due soon | assignees, or the creator if the task has no assignees | `due.at` within `dueSoonDays`, status `new`, `assigned` | `due:<taskId>:<due.at>` |
+| Due soon | assignees, or the creator if the task has no assignees | `due.at` within `dueSoonDays`, status `new`, `assigned` | `soon:<taskId>:<due.at>` |
 | Overdue | assignees, or the creator if the task has no assignees | `due.at` in the past, status `new`, `assigned` | `overdue:<taskId>:<due.at>` |
 | Assigned to you | the user | `AddAssignee` by another user | `assigned:<ref>` |
 | New comment | assignees and the creator | `AddComment` by another user | `comment:<ref>` |

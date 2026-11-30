@@ -33,10 +33,20 @@ export interface NotificationInput {
 }
 
 /** The items of an audit entry with their notification reference (itemRef: author key, opId and index). */
+/** The payload of a rejected op is not checked: an item that is not an object gives an empty item (the index stays). */
 function items(a: AuditEntry): { ref: string; type: string; payload: Record<string, any>; index: number }[] {
-  if (a.type === BATCH && Array.isArray(a.payload.ops)) return (a.payload.ops as { type: string; payload: Record<string, any> }[]).map((it, i) => ({ ref: itemRef(a.authorKeyId, a.opId, i), type: it.type, payload: it.payload, index: i }));
-  return [{ ref: itemRef(a.authorKeyId, a.opId, null), type: a.type, payload: a.payload, index: 0 }];
+  const payload = isObj(a.payload) ? a.payload : {};
+  if (a.type === BATCH && Array.isArray(payload.ops))
+    return (payload.ops as unknown[]).map((it, i) => ({
+      ref: itemRef(a.authorKeyId, a.opId, i),
+      type: isObj(it) && typeof it.type === 'string' ? it.type : '',
+      payload: isObj(it) && isObj(it.payload) ? it.payload : {},
+      index: i,
+    }));
+  return [{ ref: itemRef(a.authorKeyId, a.opId, null), type: a.type, payload, index: 0 }];
 }
+
+const isObj = (x: unknown): x is Record<string, any> => typeof x === 'object' && x !== null && !Array.isArray(x);
 
 /** True if this item had an effect (the op is applied and the item is not in the notes). */
 const itemApplied = (a: AuditEntry, index: number): boolean => a.status === 'applied' && !a.notes.some((n) => n.item === index);
@@ -55,7 +65,7 @@ export function computeNotifications({ state, audit, views, me, now }: Notificat
 
   for (const a of audit) {
     if (a.userId === me) {
-      if (a.status === 'superseded') out.push({ id: `superseded:${itemRef(a.authorKeyId, a.opId, null)}`, kind: 'superseded', taskId: taskOf(a.payload), at: a.wallTime, by: null, detail: a.reason });
+      if (a.status === 'superseded') out.push({ id: `superseded:${itemRef(a.authorKeyId, a.opId, null)}`, kind: 'superseded', taskId: taskOf(isObj(a.payload) ? a.payload : {}), at: a.wallTime, by: null, detail: a.reason });
       else for (const n of a.notes) if (n.status === 'superseded') out.push({ id: `superseded:${itemRef(a.authorKeyId, a.opId, a.type === BATCH ? n.item : null)}`, kind: 'superseded', taskId: taskOf(items(a)[n.item]?.payload ?? {}), at: a.wallTime, by: null, detail: n.reason });
       continue;
     }

@@ -3,8 +3,12 @@
 // Copyright 2026, Lukáš Czerner <lukas@czerner.cz>
 // Build check:
 //  1. dist/ contains exactly 1 file: index.html
-//  2. no external URLs (http, https, ws, wss) outside an allow list of XML namespaces
-//  3. the CSP meta tag is present with connect-src 'none'
+//  2. no external URLs (http, https, ws, wss) outside an allow list of hosts (XML namespaces,
+//     example.invalid). The check compares the parsed protocol and host exactly.
+//  3. the CSP meta tag (scripts/csp.mjs, cspErrors): parsed into directives. 'none' for
+//     default-src, connect-src, form-action, base-uri, object-src and others. script-src and
+//     style-src contain only the sha256 hashes of the inline blocks (no 'unsafe-inline', no
+//     'unsafe-eval'), and each hash agrees with the content. Trusted Types are required.
 //  4. Chromium opens it over file:// with no errors, and the page makes no request
 //     except the file itself
 //  5. THIRD-PARTY-NOTICES.md has a section "## <name> <version>" for each runtime dependency
@@ -13,6 +17,7 @@
 // CHROMIUM=/path/to/chromium overrides the browser. SKIP_BROWSER=1 skips step 4 (other values do not).
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { cspErrors, parseCsp, urlErrors } from './csp.mjs';
 
 const dist = resolve('dist');
 const fail = (m) => {
@@ -23,15 +28,14 @@ const files = readdirSync(dist, { recursive: true });
 if (files.length !== 1 || files[0] !== 'index.html') fail(`dist must contain only index.html, found: ${files.join(', ')}`);
 const html = readFileSync(resolve(dist, 'index.html'), 'utf8');
 
-const ALLOWED = [/^http:\/\/www\.w3\.org\//, /^http:\/\/www\.w3\.org$/];
-const urls = [...html.matchAll(/\b(?:https?|wss?):\/\/[^\s"'`)<>\\]+/gi)].map((m) => m[0]);
-const bad = [...new Set(urls.filter((u) => !ALLOWED.some((re) => re.test(u)) && !u.startsWith('https://example.invalid')))];
+const bad = urlErrors(html);
 if (bad.length) fail(`external URLs found: ${bad.slice(0, 10).join(', ')}`);
 if (/<script[^>]+src=/i.test(html)) fail('external <script src> found');
 if (/<link[^>]+href=/i.test(html)) fail('external <link href> found');
+const errors = cspErrors(html);
+if (errors.length) fail(`CSP: ${errors.join(' | ')}`);
 const csp = /<meta http-equiv="Content-Security-Policy" content="([^"]+)"/.exec(html);
-if (!csp) fail('CSP meta tag missing');
-for (const d of ["connect-src 'none'", "default-src 'none'", "form-action 'none'", "base-uri 'none'"]) if (!csp[1].includes(d)) fail(`CSP lacks ${d}`);
+const policy = parseCsp(csp[1]).directives;
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
 const notices = readFileSync('THIRD-PARTY-NOTICES.md', 'utf8');
 for (const name of Object.keys(pkg.dependencies ?? {})) {
@@ -40,6 +44,7 @@ for (const name of Object.keys(pkg.dependencies ?? {})) {
 }
 if (!html.includes('# Third-party notices')) fail('the app does not contain THIRD-PARTY-NOTICES.md');
 console.log(`ok: 1 file, ${(html.length / 1024).toFixed(0)} kB, no external URLs, CSP: ${csp[1]}`);
+console.log(`ok: CSP with ${policy.size} directives, script-src and style-src only by hash`);
 console.log(`ok: notices for ${Object.keys(pkg.dependencies ?? {}).join(', ')}`);
 
 if (process.env.SKIP_BROWSER === '1') process.exit(0);

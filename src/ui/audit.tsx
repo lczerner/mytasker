@@ -68,8 +68,8 @@ const SETTING_KEYS = ['dueSoonDays', 'pollSeconds', 'maxAttachmentMB', 'defaultT
 
 /** The label of an op: for a Batch, its items ("Vytvoření úkolu, 3× Přidání řešitele"). */
 export function changeLabel(a: AuditEntry): string {
-  if (a.type !== 'Batch' || !a.itemTypes?.length) return opLabel(a.type);
-  const n = new Map<string, number>();
+  if (a.type !== 'Batch' || !Array.isArray(a.itemTypes) || !a.itemTypes.length) return opLabel(a.type);
+  const n = new Map<unknown, number>();
   for (const x of a.itemTypes) n.set(x, (n.get(x) ?? 0) + 1);
   return [...n].map(([x, k]) => (k > 1 ? `${k}× ${opLabel(x)}` : opLabel(x))).join(', ');
 }
@@ -86,12 +86,19 @@ export function valueText(st: State, f: string, v: unknown, userName: (id: strin
   if (typeof v === 'boolean') return v ? t('common.yes') : t('common.no');
   if (f === 'role') return v === 'admin' ? t('admin.roleAdmin') : t('admin.roleUser');
   if (f.endsWith('By') || f === 'by') return userName(String(v));
-  if (f === 'due' && typeof v === 'object') return fmtDateTime(String((v as { at: string }).at), Boolean((v as { allDay: boolean }).allDay));
+  if (f === 'due' && typeof v === 'object') return fmtDateTime(String((v as { at: unknown }).at), Boolean((v as { allDay: unknown }).allDay));
   if ((f.endsWith('At') || f === 'at') && typeof v === 'string') return fmtDateTime(v);
   if (f === 'mentions' && Array.isArray(v)) return v.map((x) => userName(String(x))).join(', ') || '—';
   if (f === 'mergedInto') return quote(String(entOf(st, DATA, 'tag', String(v))?.name ?? v));
   if (f === 'size' && typeof v === 'number') return `${Math.max(1, Math.round(v / 1024))} ${auditText('kB')}`;
-  if (typeof v === 'object') return short(canonicalize(v), 120);
+  if (typeof v === 'object') {
+    // canonicalize() throws for a value that is not plain JSON: show the value anyway.
+    try {
+      return short(canonicalize(v), 120);
+    } catch {
+      return short(String(JSON.stringify(v)), 120);
+    }
+  }
   return short(String(v), 120);
 }
 
@@ -113,6 +120,9 @@ export function entitiesOf(a: AuditEntry): { e: string; id: string }[] {
 
 const CHILDREN = ['subtask', 'comment', 'attachment', 'link'];
 
+/** True for an object that is not null and not an array. */
+const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
+
 /** The task IDs that an op touches (fields of the task, or its children). */
 export function tasksOf(st: State, a: AuditEntry): Set<string> {
   const out = new Set<string>();
@@ -125,7 +135,9 @@ export function tasksOf(st: State, a: AuditEntry): Set<string> {
       if (typeof tid === 'string') out.add(tid);
     }
   }
-  const items = a.type === 'Batch' && Array.isArray(a.payload.ops) ? (a.payload.ops as { payload?: Record<string, unknown> }[]).map((o) => o.payload ?? {}) : [a.payload];
+  // The payload of a rejected op is not checked: an item can be null or have no object payload.
+  const payload = isObj(a.payload) ? a.payload : {};
+  const items = a.type === 'Batch' && Array.isArray(payload.ops) ? (payload.ops as unknown[]).map((o) => (isObj(o) && isObj(o.payload) ? o.payload : {})) : [payload];
   for (const p of items) {
     if (typeof p.taskId === 'string') out.add(p.taskId);
     else if (typeof p.id === 'string') {
@@ -142,6 +154,71 @@ export function tasksOf(st: State, a: AuditEntry): Set<string> {
 }
 
 // ---- Revert -------------------------------------------------------------------------------------------
+
+/** 1 field that a Revert changes: the current value and the value after the Revert. */
+export interface FieldChange {
+  e: string;
+  id: string;
+  f: string;
+  now: unknown;
+  after: unknown;
+}
+
+const sameValue = (a: unknown, b: unknown): boolean => {
+  try {
+    return canonicalize(a ?? null) === canonicalize(b ?? null);
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * The fields that the writes of a Revert change in the current state, in the order of the writes.
+ * Give the writes of `engine.check()` for the Revert: they also have the computed fields. The last write of a field gives the
+ * value after the Revert. Fields that keep their value are not in the list.
+ */
+export function revertChanges(st: State, scope: string, writes: readonly Write[]): FieldChange[] {
+  const last = new Map<string, Write>();
+  for (const w of writes) {
+    const k = `${w.e}|${w.id}|${w.f}`;
+    last.delete(k);
+    last.set(k, w);
+  }
+  const out: FieldChange[] = [];
+  for (const w of last.values()) {
+    const ent = entOf(st, scope, w.e, w.id);
+    const now = ent && Object.hasOwn(ent, w.f) ? ent[w.f] : undefined;
+    if (!sameValue(now, w.v)) out.push({ e: w.e, id: w.id, f: w.f, now: now ?? null, after: w.v ?? null });
+  }
+  return out;
+}
+
+/** The completion and verification data of a task. A Revert can clear them (status computed again). */
+const DONE_FIELDS = ['completedAt', 'completedBy', 'verifiedAt', 'verifiedBy'];
+const empty = (v: unknown) => v === null || v === undefined || v === '';
+
+/** A serious effect of a Revert on 1 task: a new status, or completion and verification data that it clears. */
+export interface RevertDanger {
+  taskId: string;
+  status?: { from: unknown; to: unknown };
+  cleared: string[];
+}
+
+/** The tasks whose status changes, or whose completion or verification data the Revert clears. */
+export function revertDangers(changes: readonly FieldChange[]): RevertDanger[] {
+  const m = new Map<string, RevertDanger>();
+  const of = (id: string) => {
+    let d = m.get(id);
+    if (!d) m.set(id, (d = { taskId: id, cleared: [] }));
+    return d;
+  };
+  for (const c of changes) {
+    if (c.e !== 'task') continue;
+    if (c.f === 'status') of(c.id).status = { from: c.now, to: c.after };
+    else if (DONE_FIELDS.includes(c.f) && !empty(c.now) && empty(c.after)) of(c.id).cleared.push(c.f);
+  }
+  return [...m.values()];
+}
 
 /** The plan of a Revert of `a` by the current user, or a Czech reason why it is not possible. */
 export function revertPlan(app: AppCtx, a: AuditEntry): RevertPlan | { error: string; tech?: string } {
@@ -165,8 +242,15 @@ export function RevertDialog({ entry, onClose }: { entry: AuditEntry; onClose: (
   const name = app.userName;
   const err = 'error' in plan ? plan : null;
   const p = plan as RevertPlan;
-  const check = err ? null : app.check('Revert', p.payload as unknown as Record<string, unknown>, entry.scope);
+  // The probe applies the Revert on the current state and undoes it (the same code as the replay).
+  // Its writes also have the fields that the domain computes after the inverse (for example the
+  // completion data that a new status clears). `p.writes` does not have all of them.
+  const probe = err ? null : app.engine.check(app.me.keyId, entry.scope, 'Revert', p.payload as unknown as Record<string, unknown>);
+  const check = probe?.status ?? null;
   const ok = !err && check !== 'rejected';
+  const changes = err ? [] : visibleWrites(revertChanges(st, entry.scope, check === 'rejected' ? p.writes : probe!.writes).map((c) => ({ ...c, v: c.after })));
+  const dangers = revertDangers(changes);
+  const taskName = (id: string) => quote(short(String(entOf(st, DATA, 'task', id)?.title ?? id), 60));
   const run = async () => {
     if (isBusy()) return;
     setBusy(true);
@@ -192,6 +276,26 @@ export function RevertDialog({ entry, onClose }: { entry: AuditEntry; onClose: (
       ) : (
         <>
           {check === 'rejected' && <p class="warn">{t('revert.rejected')}</p>}
+          {dangers.length > 0 && (
+            <div class="warn revert-danger" role="alert">
+              {dangers.map((d) => (
+                <Fragment key={d.taskId}>
+                  {d.status && (
+                    <p>
+                      <strong>{t('revert.statusChange', { task: taskName(d.taskId), from: valueText(st, 'status', d.status.from, name), to: valueText(st, 'status', d.status.to, name) })}</strong>
+                    </p>
+                  )}
+                  {d.cleared.length > 0 && (
+                    <p>
+                      <strong>{t('revert.clearsDone', { task: taskName(d.taskId), fields: d.cleared.map((f) => fieldText(f, 'task')).join(', ') })}</strong>
+                    </p>
+                  )}
+                </Fragment>
+              ))}
+              {(entry.itemTypes ?? [entry.type]).some((x) => x === 'AddAssignee' || x === 'RemoveAssignee') && <p>{t('revert.derivedHint')}</p>}
+              <p>{t('revert.dangerHint')}</p>
+            </div>
+          )}
           {p.overwritten.length > 0 ? (
             <>
               <p class="warn">{t('revert.overwritten')}</p>
@@ -221,29 +325,36 @@ export function RevertDialog({ entry, onClose }: { entry: AuditEntry; onClose: (
           ) : (
             <p>{t('revert.noConflict')}</p>
           )}
-          <p class="muted small">{t('revert.result')}</p>
-          <div class="table-box">
-            <table class="diff small">
-              <thead>
-                <tr>
-                  <th scope="col">{t('audit.colEntity')}</th>
-                  <th scope="col">{t('audit.colField')}</th>
-                  <th scope="col">{t('revert.colNew')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {visibleWrites(p.writes)
-                  .slice(0, 100)
-                  .map((w, i) => (
-                    <tr key={i}>
-                      <td>{entityLabel(st, entry.scope, w.e, w.id, name)}</td>
-                      <td>{fieldText(w.f, w.e)}</td>
-                      <td class="after">{valueText(st, w.f, w.v, name, w.e)}</td>
+          {changes.length === 0 ? (
+            <p class="muted small">{t('revert.noChange')}</p>
+          ) : (
+            <>
+              <p class="muted small">{t('revert.result')}</p>
+              <div class="table-box">
+                <table class="diff small revert-changes">
+                  <thead>
+                    <tr>
+                      <th scope="col">{t('audit.colEntity')}</th>
+                      <th scope="col">{t('audit.colField')}</th>
+                      <th scope="col">{t('revert.colNow')}</th>
+                      <th scope="col">{t('revert.colNew')}</th>
                     </tr>
-                  ))}
-              </tbody>
-            </table>
-          </div>
+                  </thead>
+                  <tbody>
+                    {changes.slice(0, 300).map((c, i) => (
+                      <tr key={i}>
+                        <td>{entityLabel(st, entry.scope, c.e, c.id, name)}</td>
+                        <td>{fieldText(c.f, c.e)}</td>
+                        <td class="before">{valueText(st, c.f, c.now, name, c.e)}</td>
+                        <td class="after">{valueText(st, c.f, c.after, name, c.e)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                {changes.length > 300 && <p class="muted small">{nMoreWrites(changes.length - 300)}</p>}
+              </div>
+            </>
+          )}
         </>
       )}
       <div class="row end">
@@ -379,6 +490,8 @@ export function AuditPage() {
         if (q.status && a.status !== q.status) return false;
         const ms = Date.parse(a.wallTime);
         if (ms < fromMs || ms >= toMs) return false;
+        // A wallTime that is not a date is outside each date range.
+        if ((fromMs > -Infinity || toMs < Infinity) && !Number.isFinite(ms)) return false;
         if (q.task && !tasksOf(st, a).has(q.task)) return false;
         if (text && !hayOf(a).includes(text)) return false;
         return true;

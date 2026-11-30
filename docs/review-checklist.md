@@ -41,6 +41,7 @@ Wrong logic, unhandled `null` or `undefined`, off-by-one errors, wrong date arit
 - No real user data in code, tests, fixtures, docs, logs or commit messages. Test data is synthetic.
 - Keys stay non-extractable after unlock. Nothing unencrypted goes to IndexedDB, except what ADR 0006 permits in `localStorage` (view settings).
 - No `dangerouslySetInnerHTML`, no `eval`, no HTML built from strings. The Markdown renderer makes Preact nodes.
+- The CSP permits the inline script and style only by hash, with Trusted Types (`scripts/csp.mjs`). No static `style="…"` or `on…=` attribute in `index.html`, no new `<script>` or `<style>` element at runtime, no Trusted Types policy.
 - Links: only `http:`, `https:`, `mailto:`, with `rel="noopener noreferrer"`.
 - Attachments: only raster images inline (type from magic bytes). Never HTML, SVG, XML or PDF inline. The blob hash is checked on read.
 - Paths built from data cannot escape their folder.

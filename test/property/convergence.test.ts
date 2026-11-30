@@ -4,12 +4,15 @@
 import fc from 'fast-check';
 import { canonicalize, Engine, planRevert, replay } from 'oplog-core';
 import { domain, spreadKeys, keyBetween } from '../../src/domain';
-import { fakeClock, team } from '../helpers';
+import { fakeClock, hlcTies, team } from '../helpers';
 import { PartialView } from '../partial-view';
 
-/** Concurrent, partly conflicting ops of 4 writers. Nobody sees the others until the end. */
-async function buildOpSet() {
-  const { storage, admin, petr, eva, vera, sync } = await team();
+/**
+ * Concurrent, partly conflicting ops of 4 writers. Nobody sees the others until the end.
+ * With `tieClocks`, each writer has an own clock that repeats times, so ops of different writers have the same `hlc.t`.
+ */
+async function buildOpSet(tieClocks: boolean) {
+  const { storage, admin, petr, eva, vera, sync } = await team({ tieClocks });
   await admin.w('CreateTask', { id: 't1', title: 'Revize smlouvy', due: { at: '2026-11-25T10:00:00.000Z', allDay: false } });
   await admin.w('CreateTask', { id: 't2', title: 'Inventura' });
   const [k1, k2] = spreadKeys(2);
@@ -47,8 +50,11 @@ async function buildOpSet() {
   return { storage, ref, opPaths };
 }
 
-describe('convergence of the domain (property)', async () => {
-  const { storage, ref, opPaths } = await buildOpSet();
+describe.each([
+  { tieClocks: false, clocks: '1 shared clock' },
+  { tieClocks: true, clocks: 'own clocks that repeat times' },
+])('convergence of the domain (property, $clocks)', async ({ tieClocks }) => {
+  const { storage, ref, opPaths } = await buildOpSet(tieClocks);
   const refState = canonicalize(ref.state);
   const summary = (e: Engine) => canonicalize({ audit: e.audit.map((a) => [a.opId, a.status, a.reason ?? null]), issues: e.result.issues.map((i) => [i.kind, i.opId ?? null]) });
   const refSummary = summary(ref);
@@ -56,6 +62,12 @@ describe('convergence of the domain (property)', async () => {
 
   it('the op set has applied, superseded and rejected ops', () => {
     expect(new Set(ref.audit.map((a) => a.status))).toEqual(new Set(['applied', 'superseded', 'rejected']));
+  });
+
+  it(tieClocks ? 'the op set has ops of different authors with the same hlc.t, and with the same hlc.t and hlc.c' : 'the op set has no ops of different authors with the same hlc.t', () => {
+    const ties = hlcTies(ref.knownOps());
+    if (tieClocks) expect(Math.min(ties.t, ties.tc)).toBeGreaterThan(0);
+    else expect(ties.t).toBe(0);
   });
 
   it('replay gives the same state for any order of the same ops', () => {

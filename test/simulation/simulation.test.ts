@@ -10,7 +10,7 @@ import { dirname, join, relative } from 'node:path';
 import { AuthError, canonicalize, Engine, SupersededError } from 'oplog-core';
 import { NodeFsStorage } from 'oplog-core/node-fs';
 import { buildTaskViews, domain, keyBetween, type Status } from '../../src/domain';
-import { actor, fakeClock, rawOp, team, writeTrustRoot, type Actor } from '../helpers';
+import { actor, coarseClock, fakeClock, hlcTies, rawOp, team, writeTrustRoot, type Actor } from '../helpers';
 
 const SEED = Number(process.env.SIM_SEED ?? 20261119);
 const ROUNDS = Number(process.env.SIM_ROUNDS ?? 60);
@@ -66,14 +66,18 @@ describe('multi-user simulation', () => {
     await rm(base, { recursive: true, force: true });
   });
 
-  it(`converges after concurrent offline work (seed ${SEED}, ${ROUNDS} rounds)`, async () => {
+  // With own clocks that repeat times, users who do not see each other write ops with the same hlc.t.
+  it.each([
+    { tieClocks: false, clocks: '1 shared clock' },
+    { tieClocks: true, clocks: 'own clocks that repeat times' },
+  ])(`converges after concurrent offline work (seed ${SEED}, ${ROUNDS} rounds, $clocks)`, async ({ tieClocks }) => {
     const r = rng(SEED);
     const clock = fakeClock();
     const names = ['admin', 'petr', 'eva', 'vera', 'jan'];
-    const roots = names.map((n) => join(base, n));
+    const roots = names.map((n) => join(base, tieClocks ? 'tie' : 'shared', n));
     for (const d of roots) await mkdir(d, { recursive: true });
     const users: Actor[] = [];
-    for (let i = 0; i < names.length; i++) users.push(await actor(names[i], new NodeFsStorage(roots[i]), clock.now));
+    for (let i = 0; i < names.length; i++) users.push(await actor(names[i], new NodeFsStorage(roots[i]), tieClocks ? coarseClock().now : clock.now));
     const [admin] = users;
     await writeTrustRoot(admin.engine.storage, [admin]);
     await admin.engine.scan();
@@ -153,6 +157,9 @@ describe('multi-user simulation', () => {
     expect(statuses.has('applied') && statuses.has('superseded')).toBe(true);
     const tasks = Object.values(fresh.state.scopes.data.task ?? {});
     expect(new Set(tasks.map((t) => t.status)).size).toBeGreaterThan(2);
+    const ties = hlcTies(fresh.knownOps());
+    if (tieClocks) expect(Math.min(ties.t, ties.tc)).toBeGreaterThan(0);
+    else expect(ties.t).toBe(0);
   }, 300_000);
 });
 

@@ -57,7 +57,35 @@ The first measurement showed these problems. Phase 7 fixed them:
 - **The cache** is 72 MB of JSON at 100 000 ops before the encryption. It is in IndexedDB on each computer.
 - **Possible next steps** if a team gets near these numbers: make `recompute` incremental also for the signature status and the future-clock check, keep the check result of a checkpoint (signed by a trusted admin) for the ops of that admin only, and build the UI model incrementally.
 
-## 6. Commands
+## 6. The encrypted cache
+
+Status: measured on 2026-11-29 in Node 22.23 (same computer as §1), with the data of §1 in memory. The app encrypts the full cache with `encryptJson` of `oplog-core` (`src/app/session.ts`, `saveCache`). This work runs on the main thread: the page does not react while it runs.
+
+| Step | 10 198 ops (7.2 MB JSON) | 101 788 ops (72.4 MB JSON) |
+|---|---|---|
+| `exportCache` | 3 ms | 30 ms |
+| `JSON.stringify` and UTF-8 | 52 ms | 430 ms |
+| AES-GCM | 3 ms | 20–220 ms |
+| base64url of the ciphertext (`b64u`) | 215 ms | 2.4–3.1 s |
+| 1 save: `encryptJson` in total | 0.27 s | 3.5–6.2 s |
+| Start: `decryptJson` in total | 0.46 s | 4.9–15 s |
+| Start: of that, the decode of the base64url text (`fromB64u`) | 0.42 s | 5.6–10.7 s |
+| Start: `importCache` | 0.15 s | 1.2–2.9 s |
+
+Most of the time is in the base64url code of `oplog-core` (`src/encoding.ts`). The encryption itself is fast. IndexedDB can store bytes (`Uint8Array`): a copy of the ciphertext as bytes takes 28 ms at 101 788 ops, the copy as text 150 ms.
+
+The app now saves the cache much less often (`src/app/cachesave.ts`):
+
+- 20 seconds after the last change, but at the latest 2 minutes after the first unsaved change.
+- When the page becomes hidden or closes (best effort).
+- Not if the known ops did not change since the last save.
+- At once after the start and after the confirmation of the trust root.
+
+Example: a team that writes 1 op every 10 seconds. Before, the app saved after each op (3 seconds after the last change): 60 saves in 10 minutes. Now: 5 saves in 10 minutes. The time of 1 save did not change.
+
+**Next step (needs a change in `oplog-core`):** a variant of `encryptJson` and `decryptJson` that gives and takes the IV and the ciphertext as `Uint8Array`, not as base64url text. The app can then store the bytes in IndexedDB. Expected time of 1 save at 101 788 ops: about 0.5 s instead of 3.5–6.2 s. Expected decryption at the start: about 0.5 s instead of 4.9–15 s. A faster `b64u` and `fromB64u` (for example with `btoa` and `atob` in large blocks) also helps, but less.
+
+## 7. Commands
 
 ```sh
 npm run perf                       # Node, 5 000 tasks (PERF_TASKS=500 for a short run)

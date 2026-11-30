@@ -23,17 +23,40 @@ make demo             # build, then print the URL of the demo mode
 
 1. Make sure that the CI of `master` is green, and that the local `master` is clean and up to date (`git switch master && git pull --ff-only`). Then run `make check` and `npm run test:e2e`.
 2. If the release has changes for the users, increase `version` in `package.json` first, in a pull request (AGENTS.md §7).
-3. Run `make release`. It stops if `node_modules/oplog-core` or `OPLOG_CORE_DIR` is not `../oplog-core`, and if the code of `../oplog-core` is not clean or not at the pinned commit (`.oplog-core-ref`). The result is in `release/app/`:
+3. Tag the commit on `master` locally: `git tag -a v<version> -m "mytasker <version>"`. Do not push the tag yet. The tag must agree with `version` in `package.json`.
+4. Run `make release` on a trusted computer. The release script stops in these cases:
+   - `node_modules/oplog-core` or `OPLOG_CORE_DIR` is not `../oplog-core`.
+   - The code of `../oplog-core` is not clean or not at the pinned commit (`.oplog-core-ref`).
+   - The git tree is not clean: a changed tracked file, or an untracked file that git does not ignore.
+   - HEAD is not exactly the commit of the tag `v<version>`.
+5. The result is in `release/app/` and `release/`:
    - `index.html`: the app, with all code, styles and guides inside.
    - `LICENSE` and `THIRD-PARTY-NOTICES.md`.
    - `VERSION`: the version and the commit, for example `0.1.0 (a44e002)`.
-   - `SHA256SUMS`: the SHA-256 of the files above.
+   - `SHA256SUMS`: the SHA-256 of the 4 files above, `VERSION` included.
    - `release/mytasker-<version>.zip`: the full installation. It has the folder `Ukoly` with the folder skeleton (`release/create-folders.sh`) and the files above in `app/`. It has no `trust-root.json` and no data.
    - `release/sbom/runtime.cdx.json` and `release/sbom/build.cdx.json`: the SBOMs of this release (`make sbom`, AGENTS.md §7.2). Give them to the admins with the package if they ask for them.
-4. If `VERSION` shows `-dirty`, the build used uncommitted changes: a changed tracked file, or an untracked file in a path that the build reads (`src/`, `docs/img/`, `public/`, `index.html` and the config files at the root). Other untracked files do not count. Do not distribute such a package.
-5. Attach the archive and the files of `release/app/` to the GitHub release. The admin guide, chapter 2, describes the installation, and chapter 9 describes the update.
+6. At the end, the script prints the line `SHA-256 of the archive: <hash>  mytasker-<version>.zip`. Write down this value.
+   Push the tag only after `make release` succeeds: `git push origin v<version>`. A tag ruleset does not let you move or delete a pushed tag. If `make release` fails, delete the local tag (`git tag -d v<version>`), fix the cause in a pull request, and tag the new commit.
+7. Attach the archive and the files of `release/app/` to the GitHub release of the tag. Write the SHA-256 of the archive in the text of the release page. Also send it to the admins through a second channel, for example e-mail or chat. The admin guide, chapter 2, describes the installation, and chapter 9 describes the update.
 
-`app/index.html` in the shared folder is the supply-chain point of the system (`docs/security-model.md`). Copy the release only from a trusted computer, and compare `SHA256SUMS` before the copy.
+The archive is deterministic: all ZIP entries have the same fixed time. The build is deterministic too. Thus a second person can run `make release` at the same tag, with the same `package-lock.json`, and compare the SHA-256 of the archive. Nobody checked this on a second computer yet.
+
+**Test package.** `RELEASE_UNTAGGED=1 make release` permits a dirty tree or an untagged HEAD, for local tests only. `make test-folder` uses it. Such a package is not a release: `VERSION` ends with `TEST BUILD, NOT A RELEASE`, and the archive is `release/mytasker-<version>-test.zip`. Do not distribute a test package.
+
+**Settings for the owner of the GitHub repository** (manual, one time):
+
+- Enable immutable releases (repository **Settings → General → Releases**). After the publication, nobody can change the files or the tag of a release.
+- Add a tag ruleset (**Settings → Rules → Rulesets**, target: tags `v*`) that blocks the update and the deletion of a tag, and restricts its creation to the maintainer.
+
+**Admin check of a release.** Before the installation or an update, the admin does these steps:
+
+1. Compute the SHA-256 of the downloaded archive: `sha256sum mytasker-<version>.zip` (Linux), `shasum -a 256 mytasker-<version>.zip` (macOS) or `Get-FileHash mytasker-<version>.zip` (Windows PowerShell).
+2. Compare the value with the release page and with the value from the second channel. If a value is different, stop. Do not install the package.
+3. After the extraction, run `sha256sum -c SHA256SUMS` in `app/` (Linux, macOS: `shasum -a 256 -c SHA256SUMS`). All 4 files must show `OK`. On Windows, run `Get-FileHash <file>` in PowerShell for each of the 4 files, and compare each value with its line in `SHA256SUMS` (`Get-FileHash` shows capital letters, `SHA256SUMS` small letters).
+4. Make sure that `VERSION` does not contain `TEST BUILD` or `-dirty`.
+
+`app/index.html` in the shared folder is the supply-chain point of the system (`docs/security-model.md`). Copy the release only from a trusted computer, and do the admin check before the copy.
 
 ## 3. Installation
 
@@ -45,7 +68,7 @@ The admin guide, chapter 2, describes the installation in Czech. Short form:
 4. The first admin opens `app/index.html` and clicks **Vytvořit novou instalaci**. The app writes `app/trust-root.json`.
 5. Approve a second admin as soon as possible. Then make that admin a second root admin (§4.1).
 
-For a local test without OneDrive: `make test-folder` makes `~/mytasker-test` with the current release.
+For a local test without OneDrive: `make test-folder` makes `~/mytasker-test` with a test package of the current tree (§2, not a release).
 
 ## 4. Manual procedures for the trust root
 

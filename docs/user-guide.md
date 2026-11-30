@@ -59,7 +59,7 @@ Hledání nerozlišuje velká a malá písmena ani diakritiku: „uctarna“ naj
 
 ## 5. Práce s úkolem
 
-Úkol otevřete kliknutím na kartu nebo řádek tabulky. Panel s úkolem zavřete křížkem, klávesou **Esc** nebo kliknutím mimo panel. Když máte v panelu neuložený text, panel se kliknutím mimo nezavře a aplikace vás upozorní.
+Úkol otevřete kliknutím na kartu nebo řádek tabulky. Panel s úkolem zavřete křížkem, klávesou **Esc** nebo kliknutím mimo panel. Když máte v panelu neuložený text, panel se kliknutím mimo ani klávesou **Esc** nezavře a aplikace vás upozorní. Kliknutí na jiný úkol nebo na odkaz v menu se pak neprovede. Ostatní tlačítka (například **Zamknout** nebo **English**) fungují dál. Text uložte, nebo panel zavřete křížkem.
 
 ![Panel úkolu: stav s tlačítky akcí, termín, popis a podúkoly](img/ukol.jpg)
 
@@ -161,6 +161,8 @@ Správce může změnu vrátit tlačítkem **Vrátit**.
 - **Tab** a **Shift+Tab**: další a předchozí ovládací prvek. Po prvním stisku **Tab** se zobrazí odkaz **Přejít na obsah**.
 - **Enter** na kartě nebo řádku: otevře úkol.
 
+Když máte v panelu úkolu neuložený text, klávesy **N**, **?** a **Esc** nic neprovedou a aplikace vás upozorní (kapitola 5).
+
 ## 12. Bezpečnost: klíč a heslo
 
 - Soubor s klíčem mějte jen ve své osobní složce. Pro jistotu si ho zálohujte (například na šifrovaný disk).
@@ -178,6 +180,8 @@ Správce může změnu vrátit tlačítkem **Vrátit**.
 - **Nevidím změny kolegy:** počkejte na synchronizaci OneDrive a klikněte na **↻**. Zkontrolujte ikonu OneDrive na hlavním panelu: musí ukazovat, že je vše aktuální.
 - **Moje změna se neuložila:** aplikace zobrazí chybové hlášení. Obvykle chybí přístup ke složce: obnovte stránku a přístup znovu povolte.
 - **„Váš přístup byl ukončen“:** správce vám odebral přístup. Obraťte se na správce.
+- **Nahoře na stránce je upozornění „Správce vás odebral z aplikace“:** správce vás odebral, když byla aplikace otevřená. Načtené úkoly můžete dál číst, ale žádná změna se neuloží. Pokud přístup znovu potřebujete, obraťte se na správce.
+- **Nahoře na stránce je upozornění „Váš klíč byl odvolán“:** správce odvolal váš klíč (například po ztrátě nebo podezření na zneužití). Úkoly můžete dál číst, ale žádná změna se neuloží. Klikněte na **Zamknout**, potom na **Použít jiný klíč** a na **Jsem nový uživatel / mám nový počítač**. Vytvořte nový klíč a požádejte správce, aby žádost schválil jako nový klíč pro vás (kapitola 12).
 - **„Kořen důvěry je poškozený“:** soubor `app/trust-root.json` ve sdílené složce chybí nebo je poškozený. Nevytvářejte novou instalaci ani nový klíč. Obraťte se na správce. Po opravě souboru klikněte na **Zkusit znovu**.
 - **„Pozor: kořen důvěry této složky … se změnil“ při čekání na schválení:** nevytvářejte nový klíč. Obraťte se na správce telefonem nebo osobně a porovnejte s ním otisky, které aplikace ukazuje.
 - **„Ve složce enroll už je soubor vaší žádosti, ale je poškozený“:** zápis žádosti se nedokončil. Požádejte správce, ať soubor smaže (aplikace ukáže jeho cestu). Potom klikněte na **Odeslat žádost o přístup**.

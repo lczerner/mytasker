@@ -3,6 +3,7 @@
 // Start screens for a real shared folder: browser check, folder, trust root, key, enrollment.
 import { createEnrollment, enrollmentPath, Engine, fingerprint, FsaStorage, isValidDisplayName, TRUST_ROOT_PATH, uuidv7, WrongPassphraseError, type EnrollmentRequest, type KeyFile, type TrustRoot } from 'oplog-core';
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { CACHE_SAVE_DELAY_MS, CACHE_SAVE_MAX_WAIT_MS, createCacheSaver, type CacheSaver } from '../app/cachesave';
 import { openTextFile, saveTextFile } from '../app/files';
 import { deleteDb } from '../app/idb';
 import { folderState, newKeyProblem, prepareEngine, readTrustRoot, requestState, writeRequest } from '../app/start';
@@ -30,7 +31,7 @@ import {
 } from '../app/session';
 import { ENROLL_FORMAT, LIMITS } from '../domain/constants';
 import { domain } from '../domain/domain';
-import { settingsOf, userIsActive } from '../domain/state';
+import { ownAccess, settingsOf } from '../domain/state';
 import { App } from './App';
 import { Footer } from './Footer';
 import { t, type Key } from './i18n';
@@ -58,7 +59,7 @@ type Step =
   | { s: 'create'; root: Root; bootstrap: boolean }
   | { s: 'waiting'; root: Root; u: Unlocked; engine: Engine; sent: boolean; problem: 'broken' | 'badName' | null }
   | { s: 'removed'; root: Root }
-  | { s: 'app'; root: Root; u: Unlocked; engine: Engine; installId: string };
+  | { s: 'app'; root: Root; u: Unlocked; engine: Engine; installId: string; saver: CacheSaver };
 
 export function Gate() {
   useLang(); // a change of the language renders the start screens and the app again
@@ -133,12 +134,32 @@ export function Gate() {
         const req = await requestState(storage, u.keyFile);
         return setStep({ s: 'waiting', root, u, engine, sent: req === 'ok', problem: req === 'broken' || req === 'badName' ? req : null });
       }
-      if (!userIsActive(engine.state, owner)) return setStep({ s: 'removed', root });
+      if (ownAccess(engine.state, u.keyFile.keyId, engine.trustRoot) === 'userRemoved') return setStep({ s: 'removed', root });
+      // A revoked key opens the app: the user can read, and the app shows a notice (App, AccessNotice).
+      const saver = createCacheSaver(() => saveCache(engine, u, installId), { delayMs: CACHE_SAVE_DELAY_MS, maxWaitMs: CACHE_SAVE_MAX_WAIT_MS, version: () => cacheVersion(engine) });
       // The cache is only an optimization. On the first start in this browser, also keep the trust
       // root that the engine read first as the known trust root of the folder.
-      void saveCache(engine, u, installId, known ? undefined : root).catch(() => undefined);
-      setStep({ s: 'app', root, u, engine, installId });
+      void saver.saveNow(() => saveCache(engine, u, installId, known ? undefined : root));
+      setStep({ s: 'app', root, u, engine, installId, saver });
     })();
+
+  // Save the cache when the page becomes hidden or closes (best effort: the browser can stop the
+  // page before the save ends). The scheduled save covers the other cases.
+  useEffect(() => {
+    if (step.s !== 'app') return;
+    const saver = step.saver;
+    const hidden = () => {
+      if (document.visibilityState === 'hidden') void saver.flush();
+    };
+    const pagehide = () => void saver.flush();
+    document.addEventListener('visibilitychange', hidden);
+    window.addEventListener('pagehide', pagehide);
+    return () => {
+      document.removeEventListener('visibilitychange', hidden);
+      window.removeEventListener('pagehide', pagehide);
+      saver.dispose();
+    };
+  }, [step]);
 
   const otherKey = async (root: Root) => {
     await forgetKeyFile();
@@ -290,8 +311,8 @@ export function Gate() {
           storage={step.engine.storage}
           me={{ userId: domain.keyOwner(step.engine.state, step.u.keyFile.keyId)!, keyId: step.u.keyFile.keyId, signer: step.u.signer }}
           demo={false}
-          onChange={debounce(() => void saveCache(step.engine, step.u, step.installId).catch(() => undefined), 3000)}
-          saveCache={(withKnownTrustRoot) => saveCache(step.engine, step.u, step.installId, withKnownTrustRoot ? step.root : undefined)}
+          onChange={() => step.saver.changed()}
+          saveCache={(withKnownTrustRoot) => step.saver.saveNow(() => saveCache(step.engine, step.u, step.installId, withKnownTrustRoot ? step.root : undefined))}
           onLock={() => location.reload()}
           userData={{ load: (name) => loadUserData(step.u, step.installId, name), save: (name, value) => saveUserData(step.u, step.installId, name, value) }}
         />
@@ -299,12 +320,15 @@ export function Gate() {
   }
 }
 
-function debounce(f: () => void, ms: number): () => void {
-  let id: ReturnType<typeof setTimeout> | undefined;
-  return () => {
-    clearTimeout(id);
-    id = setTimeout(f, ms);
-  };
+/**
+ * Changes when the known ops change: a new op gives a new audit entry, and a new op at the end of
+ * a chain changes its head. The cache saver compares it with the value at the last save.
+ */
+function cacheVersion(engine: Engine): string {
+  return `${engine.audit.length}|${engine.trustRootHash ?? ''}|${engine
+    .heads()
+    .map((h) => `${h.scope}/${h.keyId}/${h.seq}/${h.hash}`)
+    .join(',')}`;
 }
 
 function Screen({ title, children }: { title: string; children: preact.ComponentChildren }) {

@@ -56,7 +56,9 @@ check: oplog-core-check typecheck test build check-sbom ## Run the checks before
 check-sbom:
 	node scripts/sbom.mjs $(SBOM_FORMAT) --skip-other-oplog-core
 
-release: ## Build release/app/ (index.html, LICENSE, THIRD-PARTY-NOTICES.md, VERSION, SHA256SUMS), release/mytasker-<version>.zip and release/sbom/
+# "make release" stops if the git tree is not clean or if HEAD is not the tag v<version>
+# (docs/operations.md §2). RELEASE_UNTAGGED=1 makes a test package that is not a release.
+release: ## Build release/app/ (index.html, LICENSE, THIRD-PARTY-NOTICES.md, VERSION, SHA256SUMS), release/mytasker-<version>.zip and release/sbom/ (clean tree at the tag v<version> only)
 	npm run release
 
 sbom: ## Write the SBOMs to release/sbom/ (runtime + build, SBOM_FORMAT=cyclonedx|spdx) and check them
@@ -71,7 +73,9 @@ oplog-core-check: ## Check that OPLOG_CORE_DIR is clean, at the commit of .oplog
 oplog-core-link: ## Link node_modules/oplog-core to OPLOG_CORE_DIR (again after npm ci)
 	node scripts/oplog-core-ref.mjs link
 
-test-folder: release ## Make a local test "shared folder" in TEST_DIR with the current release
+# The test folder uses a test package (RELEASE_UNTAGGED=1): the tree can be dirty or untagged.
+test-folder: ## Make a local test "shared folder" in TEST_DIR with a test package of the current tree (not a release)
+	RELEASE_UNTAGGED=1 npm run release
 	./release/create-folders.sh "$(TEST_DIR)"
 	cp release/app/* "$(TEST_DIR)/app/"
 	@echo "Open file://$(TEST_DIR)/app/index.html and select the folder $(TEST_DIR)."

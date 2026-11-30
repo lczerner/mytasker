@@ -1071,6 +1071,7 @@ button.link.danger-link {
 }
 .doc-img img {
   max-width: 100%;
+  height: auto;
   border: 1px solid var(--line);
   border-radius: 6px;
 }

@@ -9,6 +9,7 @@ import { generatePerfData, type PerfData } from '../app/perfdata';
 import { domain } from '../domain/domain';
 import { App } from './App';
 import type { UserData } from './Notifications';
+import { ErrorBoundary } from './ErrorBoundary';
 import { Gate } from './Gate';
 import { t } from './i18n';
 import { initLang, LangProvider } from './lang';
@@ -78,12 +79,12 @@ if (params.has('demo')) {
   if (v === 'perf') {
     // Limits: a mistake in the URL must not freeze the tab for minutes.
     const num = (k: string, d: number, min: number, max: number) => Math.min(max, Math.max(min, Math.floor(Number(params.get(k) ?? d)) || d));
-    render(<LangProvider><PerfRoot tasks={num('tasks', 5000, 1, 20_000)} per={num('per', 20, 9, 60)} /></LangProvider>, root);
+    render(<LangProvider><ErrorBoundary kind="app"><PerfRoot tasks={num('tasks', 5000, 1, 20_000)} per={num('per', 20, 9, 60)} /></ErrorBoundary></LangProvider>, root);
   } else {
     const first = DEMO_USERS.find((u) => u.id === `u-${v}`)?.id ?? DEMO_USERS[0].id;
-    render(<LangProvider><DemoRoot size={v === 'large' ? 'large' : 'small'} first={first} /></LangProvider>, root);
+    render(<LangProvider><ErrorBoundary kind="app"><DemoRoot size={v === 'large' ? 'large' : 'small'} first={first} /></ErrorBoundary></LangProvider>, root);
   }
-} else render(<LangProvider><Gate /></LangProvider>, root);
+} else render(<LangProvider><ErrorBoundary kind="app"><Gate /></ErrorBoundary></LangProvider>, root);
 
 /** Demo: the per-user data stays in memory (nothing is saved). */
 const demoData = new Map<string, unknown>();

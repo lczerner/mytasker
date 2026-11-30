@@ -6,6 +6,8 @@ import { createServer, type Server } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { chromium, type Browser, type Page } from 'playwright-core';
+import { generateSigningKey, MemoryStorage, signBytes } from 'oplog-core';
+import { rawOp } from '../helpers';
 
 const DIST = resolve('dist/index.html');
 const CHROMIUM = process.env.CHROMIUM ?? '/usr/bin/chromium';
@@ -286,6 +288,52 @@ describe('real flow with a folder (OPFS instead of the native dialogs, http://12
     await ctx.close();
   }, 120_000);
 
+  it('a new request file shows in Správa → Žádosti while the page is open (poll and button); unsaved text does not block the lock', async () => {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    await ctx.addInitScript(STUBS);
+    const page = await ctx.newPage();
+    const errors = watch(page);
+    await page.goto(url);
+    await page.click('button:has-text("Vybrat složku")');
+    await page.click('button:has-text("Vytvořit novou instalaci")');
+    await page.fill('label:has-text("Vaše jméno") input', 'Alena Adminová');
+    await page.fill('label:has-text("alespoň 12") input', 'heslo-pro-test-1');
+    await page.fill('label:has-text("Heslo znovu") input', 'heslo-pro-test-1');
+    await page.click('button:has-text("Vytvořit novou instalaci")');
+    await page.waitForSelector('main .page h1:has-text("Všechny úkoly")');
+    await page.evaluate(() => (location.hash = '#/admin/enroll'));
+    await page.waitForSelector('text=Žádné čekající žádosti.');
+    // A request file arrives (for example by the OneDrive sync). It is not an op. The content
+    // is not a valid request: the list shows it as invalid, and that is sufficient here.
+    const put = (name: string) =>
+      page.evaluate(async (n) => {
+        const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('shared');
+        const dir = await root.getDirectoryHandle('enroll', { create: true });
+        const w = await (await dir.getFileHandle(n, { create: true })).createWritable();
+        await w.write('{}');
+        await w.close();
+      }, name);
+    await put('pozadavek-1.json');
+    // The page reads the list again at the next poll (15 s by default).
+    await page.waitForSelector('.enroll.invalid:has-text("pozadavek-1.json")', { timeout: 25_000 });
+    // The button reads the list at once.
+    await put('pozadavek-2.json');
+    await page.click('button:has-text("Načíst žádosti znovu")');
+    await page.waitForSelector('.enroll.invalid:has-text("pozadavek-2.json")', { timeout: 3000 });
+    // Unsaved text in the task panel does not block the lock button.
+    await page.evaluate(() => (location.hash = '#/all'));
+    await page.keyboard.press('n');
+    await page.fill('dialog input[type=text]', 'Úkol se zámkem');
+    await page.click('dialog button:has-text("Vytvořit")');
+    await page.waitForSelector('.drawer h2:has-text("Úkol se zámkem")');
+    await page.fill('.drawer textarea[placeholder^="Napsat komentář"]', 'Rozepsáno');
+    // The panel covers the right part of the top bar: send a mouse click event (detail 1).
+    await page.dispatchEvent('header button:has-text("Zamknout")', 'click', { detail: 1 });
+    await page.waitForSelector('main.gate');
+    expect(errors).toEqual([]);
+    await ctx.close();
+  }, 90_000);
+
   it('a changed trust root stays an issue after a reload until the admin confirms it; a damaged trust root stops the start', async () => {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     await ctx.addInitScript(STUBS);
@@ -388,6 +436,82 @@ describe('real flow with a folder (OPFS instead of the native dialogs, http://12
     expect(errors).toEqual([]);
     await ctx.close();
   }, 180_000);
+
+  it('hand-made ops with bad data (key that nobody approved, wallTime that is not a date) do not break the task panel or the audit', async () => {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    await ctx.addInitScript(STUBS);
+    const page = await ctx.newPage();
+    const errors = watch(page);
+    await page.goto(url);
+    await page.click('button:has-text("Vybrat složku")');
+    await page.click('button:has-text("Vytvořit novou instalaci")');
+    await page.fill('label:has-text("Vaše jméno") input', 'Alena Adminová');
+    await page.fill('label:has-text("alespoň 12") input', 'heslo-pro-test-1');
+    await page.fill('label:has-text("Heslo znovu") input', 'heslo-pro-test-1');
+    await page.click('button:has-text("Vytvořit novou instalaci")');
+    await page.waitForSelector('main .page h1:has-text("Všechny úkoly")');
+    await page.keyboard.press('n');
+    await page.fill('dialog input[type=text]', 'Objednat toner');
+    await page.click('dialog button:has-text("Vytvořit")');
+    await page.waitForSelector('.drawer h2:has-text("Objednat toner")');
+    const taskId = (await page.getAttribute('[data-task]', 'data-task'))!;
+
+    // Signed ops of a key that nobody approved. Its own AddKey (rejected) makes the public key known,
+    // so the replay checks the signatures and keeps the ops in the audit log as rejected.
+    const k = await generateSigningKey();
+    const mallory = { name: 'mallory', keyId: k.keyId, signer: { keyId: k.keyId, sign: (b: Uint8Array) => signBytes(k.privateKey, b) } };
+    const mem = new MemoryStorage();
+    const hlc = { t: Date.now(), c: 0 };
+    await rawOp(mem, mallory, 'roles', 'AddKey', { userId: 'u-mallory', keyId: k.keyId, publicKey: k.publicKey }, hlc);
+    await rawOp(mem, mallory, 'data', 'Batch', { ops: [null, { type: 'AddComment', payload: { taskId } }] }, hlc);
+    await rawOp(mem, mallory, 'data', 'toString', { id: taskId }, { t: hlc.t + 1, c: 0 }, 'not a date');
+    await rawOp(mem, mallory, 'data', '__proto__', { taskId }, { t: hlc.t + 2, c: 0 }, 'not a date');
+    const files: { path: string; text: string }[] = [];
+    for (const dir of ['roles', 'data'])
+      for (const f of (await mem.list(`${dir}/ops/${k.keyId}`)) ?? []) files.push({ path: `${dir}/ops/${k.keyId}/${f.name}`, text: (await mem.read(`${dir}/ops/${k.keyId}/${f.name}`))! });
+    expect(files).toHaveLength(4);
+    await page.evaluate(async (list) => {
+      const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('shared');
+      for (const { path, text } of list) {
+        const parts = path.split('/');
+        let d = root;
+        for (const p of parts.slice(0, -1)) d = await d.getDirectoryHandle(p, { create: true });
+        const w = await (await d.getFileHandle(parts[parts.length - 1], { create: true })).createWritable();
+        await w.write(text);
+        await w.close();
+      }
+    }, files);
+
+    // A new start reads the ops (full scan). The task panel and its history work.
+    await page.evaluate(() => localStorage.setItem('e2e-open', 'alena-adminova.ukoly-key.json'));
+    await page.evaluate((id) => (location.hash = `#/all?task=${encodeURIComponent(id)}`), taskId);
+    await page.reload();
+    await page.click('button:has-text("Použít jiný klíč")');
+    await page.click('button:has-text("Otevřít soubor s klíčem")');
+    await page.fill('input[type=password]', 'heslo-pro-test-1');
+    await page.click('button:has-text("Odemknout")');
+    await page.waitForSelector('.drawer h2:has-text("Objednat toner")');
+    await page.click('.drawer [role=tab]#tab-h');
+    await page.waitForSelector('.drawer .history li:has-text("toString")');
+    expect(await page.textContent('.drawer .history')).toContain('(neplatné datum)');
+    expect(await page.textContent('.drawer .history')).toContain('Více změn najednou');
+
+    // The audit page lists the rejected ops, and its filters work.
+    await page.evaluate(() => (location.hash = '#/admin/audit'));
+    await page.waitForSelector('table.audit tr.rejected:has-text("__proto__")');
+    await page.click('table.audit tr.rejected:has-text("toString") button.link');
+    await page.waitForSelector('.change-detail');
+    await page.selectOption('select[aria-label="Změna"]', 'toString');
+    await page.waitForSelector('text=Zobrazena 1 změna');
+    await page.fill('input[type=date] >> nth=0', '2020-01-01');
+    await page.waitForSelector('text=Žádné změny neodpovídají filtru.');
+    expect(await page.locator('.crash').count()).toBe(0);
+    // The shell still works: another page opens.
+    await page.click('nav a[href="#/all"]');
+    await page.waitForSelector('main .page h1:has-text("Všechny úkoly")');
+    expect(errors).toEqual([]);
+    await ctx.close();
+  }, 120_000);
 
   it('a start that hangs in IndexedDB shows the error screen after 15 s; the reset deletes the saved data', async () => {
     const ctx = await browser.newContext();

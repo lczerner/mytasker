@@ -14,7 +14,7 @@ import { focusTask, href, useApp } from './ctx';
 import { DoneDialog, DeleteDialog, ResumeDialog, ReturnDialog } from './dialogs';
 import { collator, fmtDateTime, nAttachmentsGen, nMoreWrites, fmtRelative, isoToInputs, opLabel, pragueToIso, t, type Key } from './i18n';
 import { Markdown } from './Markdown';
-import { Avatar, Dialog, DueLabel, Picker, StatusBadge, TagChip, useBusy } from './widgets';
+import { Avatar, Dialog, DueLabel, Picker, StatusBadge, TagChip, useBusy, useOnce } from './widgets';
 
 export function TaskPanel({ id }: { id: string }) {
   const app = useApp();
@@ -64,20 +64,21 @@ function Header({ v, ro }: { v: TaskView; ro: boolean }) {
     if (!edit) setTitle(v.title);
   }, [v.title, edit]);
   const ops = STATUS_OPS.filter((op) => TRANSITIONS[op].from.includes(v.status) && app.check(op, statusPayload(op, v)) === 'applied');
-  const run = async (op: StatusOp) => {
+  // 1 write at a time: a second fast click on a status button must not write a second op.
+  const [busy, once] = useOnce();
+  const run = async (op: StatusOp, e: MouseEvent) => {
+    // The second click of a double click can hit a new status button at the same place.
+    if (e.detail > 1) return;
     if (op === 'CompleteTask' || op === 'ReturnTask' || op === 'DeleteTask' || op === 'ResumeTask') return setDlg(op);
-    await app.act(op, { id: v.id, from: v.status });
+    await once(() => app.act(op, { id: v.id, from: v.status }));
   };
-  const [busy, setBusy, isBusy] = useBusy();
-  const save = async () => {
-    const tt = title.trim();
-    if (isBusy()) return;
-    setBusy(true);
-    // A refused write keeps the editor open, so the typed text is not lost.
-    const r = tt && tt !== v.title ? await app.act('UpdateTask', { id: v.id, fields: { title: tt } }) : 'applied';
-    setBusy(false);
-    if (r !== 'rejected') setEdit(false);
-  };
+  const save = () =>
+    once(async () => {
+      const tt = title.trim();
+      // A refused write keeps the editor open, so the typed text is not lost.
+      const r = tt && tt !== v.title ? await app.act('UpdateTask', { id: v.id, fields: { title: tt } }) : 'applied';
+      if (r !== 'rejected') setEdit(false);
+    });
   return (
     <header class="task-head">
       {edit ? (
@@ -109,7 +110,7 @@ function Header({ v, ro }: { v: TaskView; ro: boolean }) {
       <div class="row wrap">
         <StatusBadge status={v.status} />
         {ops.map((op) => (
-          <button key={op} type="button" class={op === 'DeleteTask' ? 'danger' : op === 'CompleteTask' || op === 'VerifyTask' ? 'primary' : ''} onClick={() => run(op)}>
+          <button key={op} type="button" class={op === 'DeleteTask' ? 'danger' : op === 'CompleteTask' || op === 'VerifyTask' ? 'primary' : ''} disabled={busy} onClick={(e) => run(op, e)}>
             {t(`act.${op}` as Key)}
           </button>
         ))}
@@ -135,6 +136,7 @@ function DueEditor({ v, ro }: { v: TaskView; ro: boolean }) {
   const [date, setDate] = useState('');
   const [time, setTime] = useState('');
   const [edit, setEditRaw] = useState(false);
+  const [busy, once] = useOnce();
   // Read the current due date each time the editor opens (it can change while the panel is open).
   const setEdit = (on: boolean) => {
     if (on) {
@@ -155,11 +157,12 @@ function DueEditor({ v, ro }: { v: TaskView; ro: boolean }) {
         )}
       </p>
     );
-  const save = async (clear = false) => {
-    const due = clear || !date ? null : { at: pragueToIso(date, time || null), allDay: !time };
-    await app.act('UpdateTask', { id: v.id, fields: { due } });
-    setEdit(false);
-  };
+  const save = (clear = false) =>
+    once(async () => {
+      const due = clear || !date ? null : { at: pragueToIso(date, time || null), allDay: !time };
+      await app.act('UpdateTask', { id: v.id, fields: { due } });
+      setEdit(false);
+    });
   return (
     <form
       class="row wrap"
@@ -174,9 +177,11 @@ function DueEditor({ v, ro }: { v: TaskView; ro: boolean }) {
       <label>
         {t('task.dueTime')} <input type="time" value={time} onInput={(e) => setTime((e.target as HTMLInputElement).value)} />
       </label>
-      <button type="submit">{t('task.save')}</button>
+      <button type="submit" disabled={busy}>
+        {t('task.save')}
+      </button>
       {v.due && (
-        <button type="button" onClick={() => save(true)}>
+        <button type="button" disabled={busy} onClick={() => save(true)}>
           {t('task.dueClear')}
         </button>
       )}
@@ -192,7 +197,7 @@ function DueEditor({ v, ro }: { v: TaskView; ro: boolean }) {
 function Description({ v, ro }: { v: TaskView; ro: boolean }) {
   const app = useApp();
   const [edit, setEdit] = useState(false);
-  const [busy, setBusy, isBusy] = useBusy();
+  const [busy, once] = useOnce();
   const [text, setText] = useState(v.description);
   useEffect(() => {
     if (!edit) setText(v.description);
@@ -209,18 +214,19 @@ function Description({ v, ro }: { v: TaskView; ro: boolean }) {
       </h3>
       {edit ? (
         <form
-          onSubmit={async (e) => {
+          onSubmit={(e) => {
             e.preventDefault();
-            if (isBusy()) return;
-            setBusy(true);
-            const r = text !== v.description ? await app.act('UpdateTask', { id: v.id, fields: { description: text } }) : 'applied';
-            setBusy(false);
-            if (r !== 'rejected') setEdit(false);
+            void once(async () => {
+              const r = text !== v.description ? await app.act('UpdateTask', { id: v.id, fields: { description: text } }) : 'applied';
+              if (r !== 'rejected') setEdit(false);
+            });
           }}
         >
           <textarea rows={6} aria-label={t('task.description')} data-orig={v.description} value={text} maxLength={LIMITS.description} onInput={(e) => setText((e.target as HTMLTextAreaElement).value)} />
           <div class="row">
-            <button type="submit">{t('task.save')}</button>
+            <button type="submit" disabled={busy}>
+              {t('task.save')}
+            </button>
             <button type="button" class="link" onClick={() => (setText(v.description), setEdit(false))}>
               {t('task.cancel')}
             </button>
@@ -243,19 +249,21 @@ function Subtasks({ v, ro }: { v: TaskView; ro: boolean }) {
   const [editing, setEditing] = useState<string | null>(null);
   const [editText, setEditText] = useState('');
   const items = v.subtasks.map((s) => ({ id: s.id, pos: String(s.pos) })).sort(comparePos);
-  const move = async (id: string, to: number) => {
-    const ch = planMove(items, id, to);
-    if (ch.length === 1) await app.act('MoveSubtask', { id: ch[0].id, pos: ch[0].pos });
-    else await app.act('Batch', { ops: ch.map((c) => ({ type: 'MoveSubtask', payload: { id: c.id, pos: c.pos } })) });
-  };
-  const [busy, setBusy, isBusy] = useBusy();
+  // 1 write at a time for all subtask actions: 2 fast clicks on the bin must not remove 2 subtasks.
+  const [busy, once, isBusy] = useOnce();
+  const move = (id: string, to: number, e: MouseEvent) =>
+    once(async () => {
+      const ch = planMove(items, id, to);
+      if (ch.length === 1) await app.act('MoveSubtask', { id: ch[0].id, pos: ch[0].pos });
+      else await app.act('Batch', { ops: ch.map((c) => ({ type: 'MoveSubtask', payload: { id: c.id, pos: c.pos } })) });
+    }, e);
   const add = async () => {
     const s = text.trim();
-    if (!s || isBusy()) return;
-    setBusy(true);
-    const last = items.length ? items[items.length - 1].pos : null;
-    if ((await app.act('AddSubtask', { id: uuidv7(), taskId: v.id, text: s, pos: keyBetween(last, null) })) === 'applied') setText('');
-    setBusy(false);
+    if (!s) return;
+    await once(async () => {
+      const last = items.length ? items[items.length - 1].pos : null;
+      if ((await app.act('AddSubtask', { id: uuidv7(), taskId: v.id, text: s, pos: keyBetween(last, null) })) === 'applied') setText('');
+    });
   };
   return (
     <section class="sec" aria-labelledby="sec-sub">
@@ -266,34 +274,49 @@ function Subtasks({ v, ro }: { v: TaskView; ro: boolean }) {
         {v.subtasks.map((s, i) => (
           <li key={s.id}>
             <label class="check">
-              <input type="checkbox" checked={s.done === true} disabled={ro} onChange={(e) => app.act('CheckSubtask', { id: s.id, done: (e.target as HTMLInputElement).checked })} />
+              <input
+                type="checkbox"
+                checked={s.done === true}
+                disabled={ro}
+                onClick={(e) => {
+                  // While a write runs, and for the second click of a double click, the click does
+                  // not change the box and writes nothing.
+                  if (isBusy() || e.detail > 1) return e.preventDefault();
+                  const done = (e.target as HTMLInputElement).checked;
+                  void once(() => app.act('CheckSubtask', { id: s.id, done }));
+                }}
+              />
               {editing === s.id ? null : <span class={s.done ? 'done-text' : ''}>{String(s.text)}</span>}
             </label>
             {editing === s.id && (
               <form
                 class="row grow"
-                onSubmit={async (e) => {
+                onSubmit={(e) => {
                   e.preventDefault();
-                  const r = editText.trim() && editText.trim() !== s.text ? await app.act('EditSubtask', { id: s.id, text: editText.trim() }) : 'applied';
-                  if (r !== 'rejected') setEditing(null);
+                  void once(async () => {
+                    const r = editText.trim() && editText.trim() !== s.text ? await app.act('EditSubtask', { id: s.id, text: editText.trim() }) : 'applied';
+                    if (r !== 'rejected') setEditing(null);
+                  });
                 }}
               >
                 <input type="text" aria-label={t('task.subtaskEdit')} data-orig={String(s.text)} value={editText} maxLength={LIMITS.subtask} onInput={(e) => setEditText((e.target as HTMLInputElement).value)} />
-                <button type="submit">{t('task.save')}</button>
+                <button type="submit" disabled={busy}>
+                  {t('task.save')}
+                </button>
               </form>
             )}
             {!ro && editing !== s.id && (
               <span class="row-actions">
-                <button type="button" class="icon" disabled={i === 0} onClick={() => move(s.id, i - 1)} aria-label={t('task.subtaskUp')} title={t('task.subtaskUp')}>
+                <button type="button" class="icon" disabled={busy || i === 0} onClick={(e) => move(s.id, i - 1, e)} aria-label={t('task.subtaskUp')} title={t('task.subtaskUp')}>
                   ↑
                 </button>
-                <button type="button" class="icon" disabled={i === v.subtasks.length - 1} onClick={() => move(s.id, i + 1)} aria-label={t('task.subtaskDown')} title={t('task.subtaskDown')}>
+                <button type="button" class="icon" disabled={busy || i === v.subtasks.length - 1} onClick={(e) => move(s.id, i + 1, e)} aria-label={t('task.subtaskDown')} title={t('task.subtaskDown')}>
                   ↓
                 </button>
                 <button type="button" class="icon" onClick={() => (setEditing(s.id), setEditText(String(s.text)))} aria-label={t('task.subtaskEdit')} title={t('task.subtaskEdit')}>
                   ✎
                 </button>
-                <button type="button" class="icon" onClick={() => app.act('RemoveSubtask', { id: s.id })} aria-label={t('task.subtaskRemove')} title={t('task.subtaskRemove')}>
+                <button type="button" class="icon" disabled={busy} onClick={(e) => once(() => app.act('RemoveSubtask', { id: s.id }), e)} aria-label={t('task.subtaskRemove')} title={t('task.subtaskRemove')}>
                   🗑
                 </button>
               </span>
@@ -324,20 +347,23 @@ function Subtasks({ v, ro }: { v: TaskView; ro: boolean }) {
 function Files({ v, ro }: { v: TaskView; ro: boolean }) {
   const app = useApp();
   const [link, setLink] = useState<{ url: string; title: string } | null>(null);
-  const [linkBusy, setLinkBusy, isLinkBusy] = useBusy();
+  // 1 write at a time for the upload, the link form and the remove buttons of links.
+  const [busy, once] = useOnce();
   const fileInput = useRef<HTMLInputElement>(null);
   const upload = async (f: File) => {
     if (isBlockedFileName(f.name)) return app.toast(t('task.fileBlocked'), 'error');
     if (f.size > app.settings.maxAttachmentMB * 1024 * 1024) return app.toast(t('task.fileTooBig', { mb: app.settings.maxAttachmentMB }), 'error');
-    try {
-      const purged = (sha: string) => app.engine.state.scopes.data?.blob?.[sha]?.purged === true;
-      const sha256 = await storeBlob(app.storage, new Uint8Array(await f.arrayBuffer()), purged);
-      await app.act('AddAttachment', { id: uuidv7(), taskId: v.id, sha256, name: f.name.slice(0, LIMITS.fileName), mime: (f.type || 'application/octet-stream').slice(0, LIMITS.mime), size: f.size });
-    } catch (e) {
-      if (e instanceof PurgedBlobError) app.toast(t('task.filePurgedUpload'), 'error');
-      else if (e instanceof BrokenBlobError) app.toast(t('task.fileBroken', { path: blobPath(e.sha256) }), 'error');
-      else app.toast(t('msg.writeFailed', { reason: (e as Error).message }), 'error');
-    }
+    await once(async () => {
+      try {
+        const purged = (sha: string) => app.engine.state.scopes.data?.blob?.[sha]?.purged === true;
+        const sha256 = await storeBlob(app.storage, new Uint8Array(await f.arrayBuffer()), purged);
+        await app.act('AddAttachment', { id: uuidv7(), taskId: v.id, sha256, name: f.name.slice(0, LIMITS.fileName), mime: (f.type || 'application/octet-stream').slice(0, LIMITS.mime), size: f.size });
+      } catch (e) {
+        if (e instanceof PurgedBlobError) app.toast(t('task.filePurgedUpload'), 'error');
+        else if (e instanceof BrokenBlobError) app.toast(t('task.fileBroken', { path: blobPath(e.sha256) }), 'error');
+        else app.toast(t('msg.writeFailed', { reason: (e as Error).message }), 'error');
+      }
+    });
   };
   return (
     <section class="sec" aria-labelledby="sec-files">
@@ -353,7 +379,7 @@ function Files({ v, ro }: { v: TaskView; ro: boolean }) {
               {String(l.title || l.url)}
             </a>
             {!ro && (
-              <button type="button" class="icon" onClick={() => app.act('RemoveLink', { id: l.id })} aria-label={t('task.linkRemove')} title={t('task.linkRemove')}>
+              <button type="button" class="icon" disabled={busy} onClick={(e) => once(() => app.act('RemoveLink', { id: l.id }), e)} aria-label={t('task.linkRemove')} title={t('task.linkRemove')}>
                 🗑
               </button>
             )}
@@ -367,7 +393,7 @@ function Files({ v, ro }: { v: TaskView; ro: boolean }) {
             (e.target as HTMLInputElement).value = '';
             if (f) void upload(f);
           }} />
-          <button type="button" onClick={() => fileInput.current?.click()}>
+          <button type="button" disabled={busy} onClick={() => fileInput.current?.click()}>
             + {t('task.fileAdd')}
           </button>
           <button type="button" onClick={() => setLink({ url: '', title: '' })}>
@@ -378,13 +404,12 @@ function Files({ v, ro }: { v: TaskView; ro: boolean }) {
       {link && (
         <form
           class="stack"
-          onSubmit={async (e) => {
+          onSubmit={(e) => {
             e.preventDefault();
-            if (isLinkBusy()) return;
-            setLinkBusy(true);
-            const r = await app.act('AddLink', { id: uuidv7(), taskId: v.id, url: link.url.trim(), title: link.title.trim() });
-            setLinkBusy(false);
-            if (r === 'applied') setLink(null);
+            void once(async () => {
+              const r = await app.act('AddLink', { id: uuidv7(), taskId: v.id, url: link.url.trim(), title: link.title.trim() });
+              if (r === 'applied') setLink(null);
+            });
           }}
         >
           <label>
@@ -396,7 +421,9 @@ function Files({ v, ro }: { v: TaskView; ro: boolean }) {
             <input type="text" value={link.title} maxLength={LIMITS.linkTitle} onInput={(e) => setLink({ ...link, title: (e.target as HTMLInputElement).value })} />
           </label>
           <div class="row">
-            <button type="submit">{t('task.save')}</button>
+            <button type="submit" disabled={busy}>
+              {t('task.save')}
+            </button>
             <button type="button" class="link" onClick={() => setLink(null)}>
               {t('task.cancel')}
             </button>
@@ -415,6 +442,7 @@ function Attachment({ a, ro }: { a: Entity; ro: boolean }) {
   const [thumb, setThumb] = useState<string | null>(null);
   const [problem, setProblem] = useState<'missing' | 'bad' | null>(null);
   const [purging, setPurging] = useState(false);
+  const [busy, once] = useOnce();
   const name = String(a.name);
   const txt = downloadName(name) !== name.replace(/[. ]+$/, '') && extensionOf(name) !== null;
   useEffect(() => {
@@ -451,7 +479,7 @@ function Attachment({ a, ro }: { a: Entity; ro: boolean }) {
       )}
       {problem && <span class="error small"> {t(problem === 'missing' ? 'task.fileMissing' : 'task.fileBad')}</span>}
       {!ro && (
-        <button type="button" class="icon" onClick={() => app.act('RemoveAttachment', { id: a.id })} aria-label={t('task.fileRemove')} title={t('task.fileRemove')}>
+        <button type="button" class="icon" disabled={busy} onClick={(e) => once(() => app.act('RemoveAttachment', { id: a.id }), e)} aria-label={t('task.fileRemove')} title={t('task.fileRemove')}>
           🗑
         </button>
       )}
@@ -524,6 +552,7 @@ function PurgeDialog({ sha256, name, onClose }: { sha256: string; name: string; 
 function People({ v, ro }: { v: TaskView; ro: boolean }) {
   const app = useApp();
   const [pick, setPick] = useState(false);
+  const [busy, once] = useOnce();
   const items = [...app.users.values()].filter((u) => u.status === 'active' && !v.assignees.includes(u.id)).sort((a, b) => collator.compare(a.name, b.name)).map((u) => ({ id: u.id, label: u.name }));
   return (
     <section class="sec" aria-labelledby="sec-people">
@@ -533,7 +562,7 @@ function People({ v, ro }: { v: TaskView; ro: boolean }) {
           <span key={u} class="person">
             <Avatar userId={u} /> {app.userName(u)}
             {!ro && (
-              <button type="button" class="chip-x" onClick={() => app.act('RemoveAssignee', { taskId: v.id, userId: u })} aria-label={t('task.assigneeRemove', { name: app.userName(u) })}>
+              <button type="button" class="chip-x" disabled={busy} onClick={(e) => once(() => app.act('RemoveAssignee', { taskId: v.id, userId: u }), e)} aria-label={t('task.assigneeRemove', { name: app.userName(u) })}>
                 ×
               </button>
             )}
@@ -545,7 +574,7 @@ function People({ v, ro }: { v: TaskView; ro: boolean }) {
           </button>
         )}
       </div>
-      {pick && <Picker items={items} label={t('task.assigneeAdd')} onPick={(id) => app.act('AddAssignee', { taskId: v.id, userId: id })} onClose={() => setPick(false)} />}
+      {pick && <Picker items={items} label={t('task.assigneeAdd')} onPick={(id) => void once(() => app.act('AddAssignee', { taskId: v.id, userId: id }))} onClose={() => setPick(false)} />}
     </section>
   );
 }
@@ -553,19 +582,21 @@ function People({ v, ro }: { v: TaskView; ro: boolean }) {
 function Tags({ v, ro }: { v: TaskView; ro: boolean }) {
   const app = useApp();
   const [pick, setPick] = useState(false);
+  const [, once] = useOnce();
   const items = app.tags.filter((tg) => !v.tags.some((x) => x.id === tg.id)).map((tg) => ({ id: tg.id, label: tg.name }));
-  const create = async (name: string) => {
-    const existing = app.tags.find((tg) => normalizeTagName(tg.name) === normalizeTagName(name));
-    if (existing) return void app.act('AddTaskTag', { taskId: v.id, tagId: existing.id });
-    const id = uuidv7();
-    await app.act('Batch', { ops: [{ type: 'CreateTag', payload: { id, name } }, { type: 'AddTaskTag', payload: { taskId: v.id, tagId: id } }] });
-  };
+  const create = (name: string) =>
+    void once(async () => {
+      const existing = app.tags.find((tg) => normalizeTagName(tg.name) === normalizeTagName(name));
+      if (existing) return void (await app.act('AddTaskTag', { taskId: v.id, tagId: existing.id }));
+      const id = uuidv7();
+      await app.act('Batch', { ops: [{ type: 'CreateTag', payload: { id, name } }, { type: 'AddTaskTag', payload: { taskId: v.id, tagId: id } }] });
+    });
   return (
     <section class="sec" aria-labelledby="sec-tags">
       <h3 id="sec-tags">{t('task.tags')}</h3>
       <div class="row wrap">
         {v.tags.map((tg) => (
-          <TagChip key={tg.id} tag={tg} onRemove={ro ? undefined : () => app.act('RemoveTaskTag', { taskId: v.id, tagId: tg.id })} />
+          <TagChip key={tg.id} tag={tg} onRemove={ro ? undefined : (e) => void once(() => app.act('RemoveTaskTag', { taskId: v.id, tagId: tg.id }), e)} />
         ))}
         {!ro && !pick && (
           <button type="button" class="small" onClick={() => setPick(true)}>
@@ -573,7 +604,7 @@ function Tags({ v, ro }: { v: TaskView; ro: boolean }) {
           </button>
         )}
       </div>
-      {pick && <Picker items={items} label={t('task.tagAdd')} create={create} onPick={(id) => app.act('AddTaskTag', { taskId: v.id, tagId: id })} onClose={() => setPick(false)} />}
+      {pick && <Picker items={items} label={t('task.tagAdd')} create={create} onPick={(id) => void once(() => app.act('AddTaskTag', { taskId: v.id, tagId: id }))} onClose={() => setPick(false)} />}
     </section>
   );
 }
@@ -629,13 +660,14 @@ function Conversation({ v }: { v: TaskView }) {
   const [editing, setEditing] = useState<string | null>(null);
   const [editText, setEditText] = useState('');
   const users = [...app.users.values()];
-  const [busy, setBusy, isBusy] = useBusy();
+  // 1 write at a time: new comment, edit and delete.
+  const [busy, once] = useOnce();
   const send = async () => {
     const s = text.trim();
-    if (!s || isBusy()) return;
-    setBusy(true);
-    if ((await app.act('AddComment', { id: uuidv7(), taskId: v.id, text: s, mentions: mentionsIn(s, users) })) === 'applied') setText('');
-    setBusy(false);
+    if (!s) return;
+    await once(async () => {
+      if ((await app.act('AddComment', { id: uuidv7(), taskId: v.id, text: s, mentions: mentionsIn(s, users) })) === 'applied') setText('');
+    });
   };
   return (
     <div role="tabpanel" id="panel-c" aria-labelledby="tab-c">
@@ -659,7 +691,7 @@ function Conversation({ v }: { v: TaskView }) {
                     <button type="button" class="link small" onClick={() => (setEditing(c.id), setEditText(String(c.text)))}>
                       {t('task.commentEdit')}
                     </button>
-                    <button type="button" class="link small" onClick={() => app.act('DeleteComment', { id: c.id })}>
+                    <button type="button" class="link small" disabled={busy} onClick={(e) => once(() => app.act('DeleteComment', { id: c.id }), e)}>
                       {t('task.commentDelete')}
                     </button>
                   </span>
@@ -667,15 +699,19 @@ function Conversation({ v }: { v: TaskView }) {
               </div>
               {editing === c.id ? (
                 <form
-                  onSubmit={async (e) => {
+                  onSubmit={(e) => {
                     e.preventDefault();
-                    const r = editText.trim() && editText !== c.text ? await app.act('EditComment', { id: c.id, text: editText.trim(), mentions: mentionsIn(editText, users) }) : 'applied';
-                    if (r !== 'rejected') setEditing(null);
+                    void once(async () => {
+                      const r = editText.trim() && editText !== c.text ? await app.act('EditComment', { id: c.id, text: editText.trim(), mentions: mentionsIn(editText, users) }) : 'applied';
+                      if (r !== 'rejected') setEditing(null);
+                    });
                   }}
                 >
                   <textarea rows={3} aria-label={t('task.commentEdit')} data-orig={String(c.text)} value={editText} maxLength={LIMITS.comment} onInput={(e) => setEditText((e.target as HTMLTextAreaElement).value)} />
                   <div class="row">
-                    <button type="submit">{t('task.save')}</button>
+                    <button type="submit" disabled={busy}>
+                      {t('task.save')}
+                    </button>
                     <button type="button" class="link" onClick={() => setEditing(null)}>
                       {t('task.cancel')}
                     </button>
