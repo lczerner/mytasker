@@ -67,7 +67,7 @@ make check             # the oplog-core check uses OPLOG_CORE_DIR
 
 ## First admin and new users
 
-1. The first admin opens `app/index.html`, selects the shared folder and clicks **Vytvořit novou instalaci**. The admin saves the key file in a personal folder (never in the shared folder). The app writes `app/trust-root.json` and shows its fingerprint.
+1. The first admin opens `app/index.html`, selects the shared folder and clicks **Vytvořit novou instalaci**. The admin saves the key file in a personal folder (never in the shared folder). The key file is 1 master key file for all apps on `oplog-core` (ADR 0016). If the browser has one already, the admin unlocks it instead (**Vytvořit instalaci s tímto klíčem**). The app writes `app/trust-root.json` and shows its fingerprint.
 2. A new user opens the app, clicks **Jsem nový uživatel / mám nový počítač**, creates a key and gets a fingerprint. The app sends the access request.
 3. The admin compares the fingerprint by phone or in person, then approves the request in **Správa → Žádosti**.
 4. Make a second root admin soon (`docs/operations.md` §4.1).
@@ -88,7 +88,7 @@ Each user opens `app/index.html` from the shared folder and unlocks the key with
 - An admin can do everything, also replace the app file.
 - The time of a change comes from the computer of its author. The app cannot check it.
 - `app/index.html` is a supply-chain point. Copy only checked releases (the SHA-256 of the archive on the release page, then `SHA256SUMS`).
-- All local HTML files in the browser share 1 storage origin (`file://`). The key file and the cache are encrypted.
+- All local HTML files in the browser share 1 storage origin (`file://`). The master key file and the cache are encrypted.
 - Notifications show only while the app is open. No email or push.
 - A lost key or passphrase cannot be restored. The admin approves a new key.
 - The first start on a new computer with about 100 000 ops takes about 10 seconds (`docs/performance.md`).

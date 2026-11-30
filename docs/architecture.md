@@ -41,7 +41,7 @@ flowchart TB
   end
   subgraph app[mytasker]
     domain[src/domain: catalogue, authorize, status machine, search, notifications] --> replay
-    appsvc[src/app: session, key file, encrypted cache, files] --> engine
+    appsvc[src/app: session, master key file, encrypted cache, files] --> engine
     ui[src/ui: Preact, i18n cs and en] --> appsvc
     ui --> domain
   end
@@ -147,9 +147,11 @@ flowchart TD
 
 ## 6. Identity and enrollment
 
-- Each user has an Ed25519 key pair (ADR 0003).
-- The private key is in a key file in a **personal** folder, never in the shared folder. AES-256-GCM wraps the key in the key file. The wrapping key comes from the passphrase with PBKDF2-SHA256, 600 000 iterations.
-- At unlock, the app imports the key as a non-extractable `CryptoKey`. The key stays in the memory of the page only.
+- Each user has an Ed25519 key pair in this app (ADR 0003).
+- The user has 1 **master key file** for all apps on `oplog-core` (ADR 0016), in a **personal** folder, never in the shared folder. It holds a random 32-byte master secret. AES-256-GCM encrypts it, and the key comes from the passphrase with PBKDF2-SHA256, 600 000 iterations.
+- The app derives its own Ed25519 key from the master secret with HKDF-SHA256 and its `APP_ID` (`mytasker`). Another app derives a different key, so an op of this app is not valid in another app.
+- The app keeps a copy of the file in the IndexedDB database `oplog-keys`, which all apps of the browser profile use.
+- At unlock, the master secret goes directly into a non-extractable HKDF `CryptoKey`, and the signing key is a non-extractable `CryptoKey`. The keys stay in the memory of the page only.
 - `app/trust-root.json` contains the public keys of the root admins. The app shows their fingerprints.
 
 ```mermaid
@@ -157,8 +159,8 @@ sequenceDiagram
   participant N as New user
   participant F as Shared folder
   participant A as Admin
-  N->>N: generate key, choose passphrase
-  N->>N: save key file in a personal folder
+  N->>N: create the master key file (or unlock the file of another app), derive the key of this app
+  N->>N: save the key file in a personal folder
   N->>F: write enroll/<name>-<keyIdShort>.json (public key, name, self-signature)
   N-->>A: tell the fingerprint (phone, in person)
   A->>F: read enroll/
@@ -175,7 +177,7 @@ Bootstrap of the first admin:
 1. The admin copies the release files to `app/` and makes the empty folders.
 2. The admin opens `app/index.html` and selects the shared root folder.
 3. The app does not find `app/trust-root.json`. It shows "Nová instalace".
-4. The admin generates a key, saves the key file and writes `app/trust-root.json`.
+4. The admin generates a key, saves the key file and writes `app/trust-root.json`. If the browser has a master key file (for example of another app), the admin can unlock it instead (**Vytvořit instalaci s tímto klíčem**).
 
 ### 6.1 Root admins and the trust root
 

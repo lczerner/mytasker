@@ -7,8 +7,12 @@ export const DATA = 'data';
 export const SCOPES = [ROLES, DATA] as const;
 export type Scope = (typeof SCOPES)[number];
 
-/** Name of the key file format (oplog-core KeyFile.format). */
-export const KEY_FILE_FORMAT = 'mytasker-key';
+/**
+ * The ID of this app for oplog-core. The signing key and the local data key of a user in this app
+ * come from the master key file and this ID (ADR 0016). WARNING: never change it. A new ID gives
+ * new keys to all users, and the admins must approve all users again.
+ */
+export const APP_ID = 'mytasker';
 /** Format name of an enrollment request (oplog-core EnrollmentRequest.format). */
 export const ENROLL_FORMAT = 'mytasker-enroll';
 

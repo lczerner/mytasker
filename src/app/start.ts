@@ -15,7 +15,6 @@ import {
   verifyEnrollment,
   type Engine,
   type EnrollmentRequest,
-  type KeyFile,
   type Storage,
   type TrustRoot,
 } from 'oplog-core';
@@ -88,7 +87,7 @@ export async function prepareEngine(engine: Engine, known: TrustRoot | null, loa
  * - 'broken': the file is not a valid request of this key (for example an empty or partial file
  *   of a write that failed, or a file that is too large).
  */
-export async function requestState(storage: Storage, k: Pick<KeyFile, 'displayName' | 'keyId'>): Promise<'none' | 'ok' | 'badName' | 'broken'> {
+export async function requestState(storage: Storage, k: { displayName: string; keyId: string }): Promise<'none' | 'ok' | 'badName' | 'broken'> {
   let text: string | null;
   try {
     text = await storage.read(enrollmentPath(k.displayName, k.keyId), { maxBytes: MAX_ENROLLMENT_BYTES });

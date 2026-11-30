@@ -217,7 +217,7 @@ describe('real flow with a folder (OPFS instead of the native dialogs, http://12
     expect(fp).toMatch(/^[A-Z2-7]{4}(-[A-Z2-7]{4}){4}$/);
 
     // The admin opens the own key file and approves the request.
-    await page.evaluate(() => localStorage.setItem('e2e-open', 'alena-adminova.ukoly-key.json'));
+    await page.evaluate(() => localStorage.setItem('e2e-open', 'alena-adminova.oplogkey.json'));
     await page.reload();
     await page.click('button:has-text("Použít jiný klíč")');
     await page.click('button:has-text("Otevřít soubor s klíčem")');
@@ -230,7 +230,7 @@ describe('real flow with a folder (OPFS instead of the native dialogs, http://12
     await page.waitForSelector('.enroll.done');
 
     // Petr opens his key and works.
-    await page.evaluate(() => localStorage.setItem('e2e-open', 'petr-dvorak.ukoly-key.json'));
+    await page.evaluate(() => localStorage.setItem('e2e-open', 'petr-dvorak.oplogkey.json'));
     await page.reload();
     await page.click('button:has-text("Použít jiný klíč")');
     await page.click('button:has-text("Otevřít soubor s klíčem")');
@@ -248,7 +248,7 @@ describe('real flow with a folder (OPFS instead of the native dialogs, http://12
     await page.click('.drawer button:has-text("Odeslat")');
     await page.waitForSelector('.drawer .comments li:has-text("Hotovo zítra.")');
     const unlockAlena = async () => {
-      await page.evaluate(() => localStorage.setItem('e2e-open', 'alena-adminova.ukoly-key.json'));
+      await page.evaluate(() => localStorage.setItem('e2e-open', 'alena-adminova.oplogkey.json'));
       await page.evaluate(() => (location.hash = '#/all'));
       await page.reload();
       await page.click('button:has-text("Použít jiný klíč")');
@@ -379,7 +379,7 @@ describe('real flow with a folder (OPFS instead of the native dialogs, http://12
         await w.close();
       }, text);
     const unlock = async () => {
-      await page.evaluate(() => localStorage.setItem('e2e-open', 'alena-adminova.ukoly-key.json'));
+      await page.evaluate(() => localStorage.setItem('e2e-open', 'alena-adminova.oplogkey.json'));
       await page.reload();
       // Always open the key file of Alena: the stored key can be the key of another user.
       await page.click('button:has-text("Použít jiný klíč")');
@@ -483,7 +483,7 @@ describe('real flow with a folder (OPFS instead of the native dialogs, http://12
     }, files);
 
     // A new start reads the ops (full scan). The task panel and its history work.
-    await page.evaluate(() => localStorage.setItem('e2e-open', 'alena-adminova.ukoly-key.json'));
+    await page.evaluate(() => localStorage.setItem('e2e-open', 'alena-adminova.oplogkey.json'));
     await page.evaluate((id) => (location.hash = `#/all?task=${encodeURIComponent(id)}`), taskId);
     await page.reload();
     await page.click('button:has-text("Použít jiný klíč")');

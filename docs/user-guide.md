@@ -10,7 +10,7 @@ Potřebujete:
 
 - Microsoft Edge nebo Google Chrome ve verzi 137 nebo novější, na počítači s Windows, macOS nebo Linuxem.
 - Sdílenou složku Úkoly z OneDrive, synchronizovanou na tomto počítači. Doporučení: ve Windows v Průzkumníku klikněte na složku pravým tlačítkem a zvolte **Vždy ponechat na tomto zařízení**.
-- Svůj **soubor s klíčem** a **heslo** ke klíči. První den si je vytvoříte sami (kapitola 2).
+- Svůj **soubor s klíčem** a **heslo** ke klíči. První den si je vytvoříte sami (kapitola 2). Stejný soubor s klíčem a heslo platí i pro další aplikace (soubor `.oplogkey.json`).
 
 > **Důležité:** Soubor s klíčem patří do vaší osobní složky, nikdy do sdílené složky Úkoly. Kdo má váš klíč a heslo, může v aplikaci jednat vaším jménem.
 
@@ -18,7 +18,7 @@ Potřebujete:
 
 1. Ve sdílené složce na tomto počítači otevřete soubor `app/index.html` v Edge nebo Chrome. Neotevírejte ho na webu SharePoint: tam aplikace nefunguje. Tlačítkem **English** vpravo nahoře přepnete aplikaci do angličtiny (nápověda zůstane česky).
 2. Klikněte na **Vybrat složku** a vyberte hlavní složku Úkoly (tu, která obsahuje podsložky `app`, `roles` a `data`). Prohlížeč se zeptá na povolení přístupu. Povolte ho.
-3. Klikněte na **Jsem nový uživatel / mám nový počítač**.
+3. Pokud už soubor s klíčem máte z jiné aplikace, nový klíč nevytvářejte. Když aplikace ukáže **Odemknout**, zadejte heslo a klikněte na **Odemknout**. Jinak klikněte na **Otevřít soubor s klíčem**, vyberte svůj soubor a odemkněte ho. Potom pokračujte krokem 6. Pokud soubor s klíčem nemáte, klikněte na **Jsem nový uživatel / mám nový počítač**.
 4. Zadejte své jméno a heslo ke klíči (alespoň 12 znaků). Heslo zadejte dvakrát.
 5. Klikněte na **Vytvořit a uložit klíč**. Uložte soubor s klíčem do své osobní složky (například Dokumenty). Do sdílené složky vám aplikace soubor uložit nedovolí.
 6. Aplikace sama odešle žádost o přístup a zobrazí **otisk**: 5 skupin po 4 znacích. (Pokud aplikace místo otisku ukáže tlačítko **Odeslat žádost o přístup**, klikněte na něj.)
@@ -167,9 +167,9 @@ Když máte v panelu úkolu neuložený text, klávesy **N**, **?** a **Esc** ni
 
 - Soubor s klíčem mějte jen ve své osobní složce. Pro jistotu si ho zálohujte (například na šifrovaný disk).
 - Heslo nikomu neříkejte, ani správci.
-- **Zapomenuté heslo nebo ztracený klíč:** heslo nejde obnovit. Na úvodní obrazovce klikněte na **Použít jiný klíč** a pak na **Jsem nový uživatel / mám nový počítač**. Vytvořte nový klíč. Požádejte správce, aby žádost schválil jako nový klíč pro vás a starý klíč odvolal.
+- **Zapomenuté heslo nebo ztracený klíč:** heslo nejde obnovit. Soubor s klíčem platí pro všechny aplikace: nový klíč potřebujete ve všech. Na úvodní obrazovce klikněte na **Použít jiný klíč** a pak na **Jsem nový uživatel / mám nový počítač**. Vytvořte nový klíč. Požádejte správce, aby žádost schválil jako nový klíč pro vás a starý klíč odvolal.
 - **Nový počítač místo starého:** zkopírujte soubor s klíčem na nový počítač (do osobní složky). Na úvodní obrazovce klikněte na **Otevřít soubor s klíčem** a vyberte ho. Na starém počítači pak už s tímto klíčem nepracujte.
-- **Další počítač (například notebook vedle stolního počítače):** jeden klíč nepoužívejte na dvou počítačích. Změny z obou počítačů by se mohly srazit a aplikace by pak vaše další změny nepoužila. Na druhém počítači si vytvořte nový klíč a požádejte správce o schválení jako nový klíč pro vás.
+- **Další počítač (například notebook vedle stolního počítače):** jeden klíč nepoužívejte na dvou počítačích. Změny z obou počítačů by se mohly srazit a aplikace by pak vaše další změny nepoužila. Na druhém počítači si vytvořte nový klíč a požádejte správce o schválení jako nový klíč pro vás. Nový soubor s klíčem platí v tomto prohlížeči pro všechny aplikace: požádejte o schválení v každé aplikaci, kterou na druhém počítači používáte.
 - **Podezření na zneužití klíče:** ihned informujte správce. Správce klíč odvolá.
 
 ## 13. Časté potíže
@@ -186,7 +186,7 @@ Když máte v panelu úkolu neuložený text, klávesy **N**, **?** a **Esc** ni
 - **„Pozor: kořen důvěry této složky … se změnil“ při čekání na schválení:** nevytvářejte nový klíč. Obraťte se na správce telefonem nebo osobně a porovnejte s ním otisky, které aplikace ukazuje.
 - **„Ve složce enroll už je soubor vaší žádosti, ale je poškozený“:** zápis žádosti se nedokončil. Požádejte správce, ať soubor smaže (aplikace ukáže jeho cestu). Potom klikněte na **Odeslat žádost o přístup**.
 - **Příloha nejde přidat, protože soubor se stejným obsahem je poškozený:** požádejte správce, ať soubor smaže (aplikace ukáže jeho cestu). Potom přílohu přidejte znovu.
-- **Aplikace zůstane hned po otevření na „Načítám data…“:** po 15 sekundách aplikace zobrazí chybu. Klikněte na **Zkusit znovu**. Pokud to nepomůže, klikněte na **Vymazat data aplikace v tomto prohlížeči** a potom na **Vymazat a načíst znovu**. Sdílená složka a úkoly zůstanou beze změny. Potom vyberte složku znovu a otevřete svůj soubor s klíčem. Pokud ani to nepomůže, zavřete ostatní karty s aplikací. V kartě s aplikací stiskněte F12, otevřete **Application** → **IndexedDB** → **mytasker** (v české verzi prohlížeče mohou mít položky české názvy) a klikněte na **Delete database**. Nepoužívejte **Clear site data**: vymaže také data jiných stránek otevřených ze souboru. Potom stránku obnovte.
+- **Aplikace zůstane hned po otevření na „Načítám data…“:** po 15 sekundách aplikace zobrazí chybu. Klikněte na **Zkusit znovu**. Pokud to nepomůže, klikněte na **Vymazat data aplikace v tomto prohlížeči** a potom na **Vymazat a načíst znovu**. Sdílená složka a úkoly zůstanou beze změny. Uložená kopie klíče zůstane. Potom vyberte složku znovu. Pokud ani to nepomůže, zavřete ostatní karty s aplikací. V kartě s aplikací stiskněte F12, otevřete **Application** → **IndexedDB** → **mytasker** (v české verzi prohlížeče mohou mít položky české názvy) a klikněte na **Delete database**. Nepoužívejte **Clear site data**: vymaže také data jiných stránek otevřených ze souboru. Potom stránku obnovte.
 
 ## 14. Licence
 

@@ -2,17 +2,21 @@
 // Copyright 2026, Lukáš Czerner <lukas@czerner.cz>
 // Browser session: shared folder handle, signing key, encrypted cache (ADR 0006).
 import {
-  decryptJson, encryptJson, generateAesKey, generateSigningKey, isEd25519Supported, sha256Hex, signBytes, unwrapAesKey, unwrapSigningKey,
-  wrapAesKey, wrapSigningKey, type Engine, type EngineCache, type KeyFile, type Signer, type TrustRoot,
+  createMasterKeyFile, decryptJson, deriveAppKey, deriveCacheKek, encryptJson, generateAesKey, isEd25519Supported, isMasterKeyFile, sha256Hex, signBytes,
+  unlockMaster, unwrapAesKey, wrapAesKey, type Engine, type EngineCache, type MasterKeyFile, type Signer, type TrustRoot,
 } from 'oplog-core';
-import { KEY_FILE_FORMAT } from '../domain/constants';
-import { idbDel, idbGet, idbSet } from './idb';
+import { APP_ID } from '../domain/constants';
+import { idbDel, idbGet, idbSet, sharedKeyGet, sharedKeySet } from './idb';
 
+/** An unlocked key: the master key file, and the key of this app that comes from it (ADR 0016). */
 export interface Unlocked {
-  keyFile: KeyFile;
-  privateKey: CryptoKey;
-  kek: CryptoKey;
+  keyFile: MasterKeyFile;
+  keyId: string;
+  publicKey: string;
+  displayName: string;
   signer: Signer;
+  /** Wraps the random keys of the encrypted cache and of the per-user data. Only this app has it. */
+  cacheKek: CryptoKey;
 }
 
 export interface Support {
@@ -74,29 +78,60 @@ export async function isInside(root: FileSystemDirectoryHandle, h: FileSystemHan
   }
 }
 
-// ---- Key (the IndexedDB copy is wrapped with the passphrase) ----------------------------------
+// ---- Key (the master key file, encrypted with the passphrase, ADR 0016) -------------------------
 
-const KEYFILE = 'keyFile';
+/** The stored copy of the master key file of this browser profile (shared by all apps), or undefined. */
+export const storedKeyFile = (): Promise<MasterKeyFile | undefined> =>
+  sharedKeyGet().then((k) => (isMasterKeyFile(k) ? k : undefined), () => undefined);
 
-export const storedKeyFile = () => idbGet<KeyFile>(KEYFILE).catch(() => undefined);
-export const storeKeyFile = (k: KeyFile) => idbSet(KEYFILE, k);
-export const forgetKeyFile = () => idbDel(KEYFILE);
+/**
+ * True if the shared database has a stored value, also one that this app does not accept (for
+ * example a newer format of another app). A new key file would replace it in all apps.
+ */
+export const hasStoredValue = (): Promise<boolean> => sharedKeyGet().then((k) => k !== undefined, () => false);
 
-/** Creates a key. The caller stores it (storeKeyFile) only after the key file is saved by the user. */
-export async function createKey(displayName: string, passphrase: string, iterations?: number): Promise<{ unlocked: Unlocked; publicKey: string }> {
-  const k = await generateSigningKey();
-  const keyFile = await wrapSigningKey(k, passphrase, displayName, new Date(), KEY_FILE_FORMAT, iterations);
-  return { unlocked: await unlock(keyFile, passphrase), publicKey: k.publicKey };
+/**
+ * Stores the copy of the master key file for all apps of this browser profile. Call it only after
+ * the user saved a new key file, or after a successful unlock of an opened file: a new file
+ * replaces the copy that the other apps use.
+ */
+export const storeKeyFile = (k: MasterKeyFile) => sharedKeySet(k);
+
+/**
+ * The key ID of this app for a key file, from an earlier unlock in this browser (not secret). The
+ * key ID comes from the master secret, so it is not known before the first unlock. The record key
+ * contains `wrappedMaster`, which identifies the file.
+ */
+const appKeyId = (keyFile: MasterKeyFile) => `appKeyId:${keyFile.wrappedMaster}`;
+
+export async function knownKeyId(keyFile: MasterKeyFile): Promise<string | undefined> {
+  try {
+    const r = await idbGet<unknown>(appKeyId(keyFile));
+    return typeof r === 'string' ? r : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
-export async function unlock(keyFile: KeyFile, passphrase: string): Promise<Unlocked> {
-  const { privateKey, kek } = await unwrapSigningKey(keyFile, passphrase, KEY_FILE_FORMAT);
-  return { keyFile, privateKey, kek, signer: { keyId: keyFile.keyId, sign: (b) => signBytes(privateKey, b) } };
+/** Creates a new master key file and unlocks it. The caller stores it (storeKeyFile) only after the key file is saved by the user. */
+export async function createKey(displayName: string, passphrase: string, iterations?: number): Promise<Unlocked> {
+  const keyFile = await createMasterKeyFile(passphrase, displayName, new Date(), iterations);
+  return unlock(keyFile, passphrase);
 }
 
-export function parseKeyFile(text: string): KeyFile {
-  const k = JSON.parse(text) as KeyFile;
-  if (k?.format !== KEY_FILE_FORMAT || k.v !== 1) throw new Error('not a key file');
+/** Unlocks the master key file and derives the keys of this app. Throws WrongPassphraseError for a wrong passphrase. */
+export async function unlock(keyFile: MasterKeyFile, passphrase: string): Promise<Unlocked> {
+  const master = await unlockMaster(keyFile, passphrase);
+  const { keyId, publicKey, privateKey } = await deriveAppKey(master, APP_ID);
+  const cacheKek = await deriveCacheKek(master, APP_ID);
+  await idbSet(appKeyId(keyFile), keyId).catch(() => undefined);
+  return { keyFile, keyId, publicKey, displayName: keyFile.displayName, cacheKek, signer: { keyId, sign: (b) => signBytes(privateKey, b) } };
+}
+
+/** Parses the text of a master key file. Throws if it is not one (for example an old key file of 1 app). */
+export function parseKeyFile(text: string): MasterKeyFile {
+  const k: unknown = JSON.parse(text);
+  if (!isMasterKeyFile(k)) throw new Error('not a key file');
   return k;
 }
 
@@ -120,9 +155,9 @@ export async function installIdOf(trustRootText: string): Promise<string> {
 
 export async function loadCache(engine: Engine, u: Unlocked, rootName: string): Promise<boolean> {
   try {
-    const rec = await idbGet<CacheRecord>(cacheId(rootName, u.keyFile.keyId));
-    if (!rec || rec.keyId !== u.keyFile.keyId) return false;
-    const key = await unwrapAesKey(rec.wrapped, u.kek);
+    const rec = await idbGet<CacheRecord>(cacheId(rootName, u.keyId));
+    if (!rec || rec.keyId !== u.keyId) return false;
+    const key = await unwrapAesKey(rec.wrapped, u.cacheKek);
     await engine.importCache(await decryptJson<EngineCache>(key, rec.box));
     return true;
   } catch {
@@ -139,8 +174,8 @@ export async function loadCache(engine: Engine, u: Unlocked, rootName: string): 
 export async function saveCache(engine: Engine, u: Unlocked, rootName: string, knownRoot?: FileSystemDirectoryHandle): Promise<void> {
   const key = await generateAesKey(true);
   const cache = engine.exportCache();
-  const rec: CacheRecord = { keyId: u.keyFile.keyId, wrapped: await wrapAesKey(key, u.kek), box: await encryptJson(key, cache) };
-  await idbSet(cacheId(rootName, u.keyFile.keyId), rec);
+  const rec: CacheRecord = { keyId: u.keyId, wrapped: await wrapAesKey(key, u.cacheKek), box: await encryptJson(key, cache) };
+  await idbSet(cacheId(rootName, u.keyId), rec);
   if (knownRoot && cache.trustRoot) await saveKnownTrustRoot(knownRoot, cache.trustRoot);
 }
 
@@ -205,12 +240,12 @@ const userId = (rootName: string, keyId: string, name: string) => `user:${rootNa
 
 /** Returns undefined if no record exists. Throws for an IndexedDB or a decryption error. */
 export async function loadUserData<T>(u: Unlocked, rootName: string, name: string): Promise<T | undefined> {
-  const rec = await idbGet<UserBox>(userId(rootName, u.keyFile.keyId, name));
+  const rec = await idbGet<UserBox>(userId(rootName, u.keyId, name));
   if (!rec) return undefined;
-  return await decryptJson<T>(await unwrapAesKey(rec.wrapped, u.kek), rec.box);
+  return await decryptJson<T>(await unwrapAesKey(rec.wrapped, u.cacheKek), rec.box);
 }
 
 export async function saveUserData(u: Unlocked, rootName: string, name: string, value: unknown): Promise<void> {
   const key = await generateAesKey(true);
-  await idbSet(userId(rootName, u.keyFile.keyId, name), { wrapped: await wrapAesKey(key, u.kek), box: await encryptJson(key, value) } satisfies UserBox);
+  await idbSet(userId(rootName, u.keyId, name), { wrapped: await wrapAesKey(key, u.cacheKek), box: await encryptJson(key, value) } satisfies UserBox);
 }

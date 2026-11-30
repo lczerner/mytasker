@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright 2026, Lukáš Czerner <lukas@czerner.cz>
 // Start screens for a real shared folder: browser check, folder, trust root, key, enrollment.
-import { createEnrollment, enrollmentPath, Engine, fingerprint, FsaStorage, isValidDisplayName, TRUST_ROOT_PATH, uuidv7, WrongPassphraseError, type EnrollmentRequest, type KeyFile, type TrustRoot } from 'oplog-core';
+import { createEnrollment, enrollmentPath, Engine, fingerprint, FsaStorage, isValidDisplayName, TRUST_ROOT_PATH, uuidv7, WrongPassphraseError, type EnrollmentRequest, type MasterKeyFile, type TrustRoot } from 'oplog-core';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { CACHE_SAVE_DELAY_MS, CACHE_SAVE_MAX_WAIT_MS, createCacheSaver, type CacheSaver } from '../app/cachesave';
 import { openTextFile, saveTextFile } from '../app/files';
@@ -10,11 +10,11 @@ import { folderState, newKeyProblem, prepareEngine, readTrustRoot, requestState,
 import {
   checkSupport,
   createKey,
-  forgetKeyFile,
   forgetRoot,
   installIdOf,
   isEmbedded,
   isInside,
+  knownKeyId,
   loadCache,
   loadKnownTrustRoot,
   loadUserData,
@@ -24,6 +24,7 @@ import {
   savedRoot,
   saveCache,
   saveUserData,
+  hasStoredValue,
   storedKeyFile,
   storeKeyFile,
   unlock,
@@ -53,10 +54,13 @@ type Step =
   | { s: 'embedded' }
   | { s: 'pick'; error?: string; errorKey?: Key }
   | { s: 'permission'; root: Root }
-  | { s: 'install'; root: Root }
+  // stored: the master key file of this browser (ADR 0016), for example of another app. keyId: the key ID of this app for it, if this browser unlocked it before.
+  // withKey: the user chose to create the installation with the stored key file.
+  | { s: 'install'; root: Root; stored?: MasterKeyFile; keyId?: string; withKey?: boolean }
   | { s: 'badTrustRoot'; root: Root; reason: string }
-  | { s: 'key'; root: Root; stored?: KeyFile }
-  | { s: 'create'; root: Root; bootstrap: boolean }
+  | { s: 'key'; root: Root; stored?: MasterKeyFile; keyId?: string }
+  // back: the step before (the "Zpět" button).
+  | { s: 'create'; root: Root; bootstrap: boolean; back: Step }
   | { s: 'waiting'; root: Root; u: Unlocked; engine: Engine; sent: boolean; problem: 'broken' | 'badName' | null }
   | { s: 'removed'; root: Root }
   | { s: 'app'; root: Root; u: Unlocked; engine: Engine; installId: string; saver: CacheSaver };
@@ -129,12 +133,12 @@ export function Gate() {
       const known = await loadKnownTrustRoot(root);
       await prepareEngine(engine, known, () => loadCache(engine, u, installId));
       await engine.scan('full');
-      const owner = domain.keyOwner(engine.state, u.keyFile.keyId);
+      const owner = domain.keyOwner(engine.state, u.keyId);
       if (owner === null) {
-        const req = await requestState(storage, u.keyFile);
+        const req = await requestState(storage, u);
         return setStep({ s: 'waiting', root, u, engine, sent: req === 'ok', problem: req === 'broken' || req === 'badName' ? req : null });
       }
-      if (ownAccess(engine.state, u.keyFile.keyId, engine.trustRoot) === 'userRemoved') return setStep({ s: 'removed', root });
+      if (ownAccess(engine.state, u.keyId, engine.trustRoot) === 'userRemoved') return setStep({ s: 'removed', root });
       // A revoked key opens the app: the user can read, and the app shows a notice (App, AccessNotice).
       const saver = createCacheSaver(() => saveCache(engine, u, installId), { delayMs: CACHE_SAVE_DELAY_MS, maxWaitMs: CACHE_SAVE_MAX_WAIT_MS, version: () => cacheVersion(engine) });
       // The cache is only an optimization. On the first start in this browser, also keep the trust
@@ -161,10 +165,8 @@ export function Gate() {
     };
   }, [step]);
 
-  const otherKey = async (root: Root) => {
-    await forgetKeyFile();
-    setStep({ s: 'key', root });
-  };
+  // The stored copy stays: other apps use it. Another file replaces it only after its unlock.
+  const otherKey = (root: Root) => setStep({ s: 'key', root });
 
   switch (step.s) {
     case 'loading':
@@ -253,14 +255,31 @@ export function Gate() {
         </Screen>
       );
     case 'install':
+      if (step.stored && step.withKey)
+        return (
+          <SetupWithKey
+            step={step}
+            stored={step.stored}
+            onDone={(u) => start(step.root, u)}
+            onBack={() => setStep({ ...step, withKey: false })}
+            onPick={() => setStep({ s: 'pick' })}
+          />
+        );
+      // With a stored key file, the user probably expects an existing folder (for example one that
+      // OneDrive did not sync yet): "Změnit složku" is the primary button, and the setup needs a click.
       return (
         <Screen title={t('gate.newInstall.title')}>
           <p>{t('gate.newInstall.text')}</p>
           <div class="row wrap">
-            <button type="button" class="primary" onClick={() => setStep({ s: 'create', root: step.root, bootstrap: true })}>
+            {step.stored && (
+              <button type="button" onClick={() => setStep({ ...step, withKey: true })}>
+                {t('gate.setupWithKey.button')}
+              </button>
+            )}
+            <button type="button" class={step.stored ? undefined : 'primary'} onClick={() => setStep({ s: 'create', root: step.root, bootstrap: true, back: step })}>
               {t('gate.newInstall.button')}
             </button>
-            <button type="button" onClick={() => setStep({ s: 'pick' })}>
+            <button type="button" class={step.stored ? 'primary' : undefined} onClick={() => setStep({ s: 'pick' })}>
               {t('top.changeFolder')}
             </button>
           </div>
@@ -285,9 +304,22 @@ export function Gate() {
         </Screen>
       );
     case 'key':
-      return <KeyStep step={step} onUnlocked={(u) => start(step.root, u)} onCreate={() => setStep({ s: 'create', root: step.root, bootstrap: false })} setStep={setStep} />;
+      return (
+        <KeyStep
+          step={step}
+          onUnlocked={(u) => start(step.root, u)}
+          // "Zpět" returns to the stored key file (also after "Použít jiný klíč"): the note of the
+          // create step tells the user to use it.
+          onCreate={guard(async () => {
+            const stored = await storedKeyFile();
+            const back: Step = stored ? { s: 'key', root: step.root, stored, keyId: await knownKeyId(stored) } : step;
+            setStep({ s: 'create', root: step.root, bootstrap: false, back });
+          })}
+          setStep={setStep}
+        />
+      );
     case 'create':
-      return <CreateStep root={step.root} bootstrap={step.bootstrap} onDone={(u) => start(step.root, u)} />;
+      return <CreateStep root={step.root} bootstrap={step.bootstrap} onDone={(u) => start(step.root, u)} onBack={() => setStep(step.back)} />;
     case 'waiting':
       return <Waiting step={step} onApproved={() => start(step.root, step.u)} />;
     case 'removed':
@@ -309,7 +341,7 @@ export function Gate() {
         <App
           engine={step.engine}
           storage={step.engine.storage}
-          me={{ userId: domain.keyOwner(step.engine.state, step.u.keyFile.keyId)!, keyId: step.u.keyFile.keyId, signer: step.u.signer }}
+          me={{ userId: domain.keyOwner(step.engine.state, step.u.keyId)!, keyId: step.u.keyId, signer: step.u.signer }}
           demo={false}
           onChange={() => step.saver.changed()}
           saveCache={(withKnownTrustRoot) => step.saver.saveNow(() => saveCache(step.engine, step.u, step.installId, withKnownTrustRoot ? step.root : undefined))}
@@ -359,9 +391,11 @@ async function rootStep(root: Root, mark: (step: string) => void = () => undefin
   // An empty or damaged trust root, or a missing one in a folder with op data, is not a new installation.
   const f = await folderState(storage, await loadKnownTrustRoot(root));
   if (f.s === 'bad') return { s: 'badTrustRoot', root, reason: f.reason };
-  if (f.s === 'install') return { s: 'install', root };
   mark('saved key (IndexedDB)');
-  return { s: 'key', root, stored: await storedKeyFile() };
+  const stored = await storedKeyFile();
+  const keyId = stored ? await knownKeyId(stored) : undefined;
+  if (f.s === 'install') return { s: 'install', root, stored, keyId };
+  return { s: 'key', root, stored, keyId };
 }
 
 /**
@@ -418,8 +452,8 @@ function KeyStep({ step, onUnlocked, onCreate, setStep }: { step: Extract<Step, 
       if (!f) return;
       if (await isInside(step.root, f.handle)) return setErr('gate.key.inside');
       const k = parseKeyFile(f.text);
-      await storeKeyFile(k);
-      setStep({ ...step, stored: k });
+      // Not stored yet: the copy of the other apps changes only after a successful unlock.
+      setStep({ ...step, stored: k, keyId: await knownKeyId(k) });
     } catch {
       setErr('gate.key.notKey');
     }
@@ -442,7 +476,13 @@ function KeyStep({ step, onUnlocked, onCreate, setStep }: { step: Extract<Step, 
   return (
     <Screen title={t('gate.unlock.title')}>
       <p>
-        <strong>{step.stored.displayName}</strong> · <code>{fingerprint(step.stored.keyId)}</code>
+        <strong>{step.stored.displayName}</strong>
+        {step.keyId && (
+          <>
+            {' · '}
+            <code>{fingerprint(step.keyId)}</code>
+          </>
+        )}
       </p>
       <form
         class="stack"
@@ -450,7 +490,9 @@ function KeyStep({ step, onUnlocked, onCreate, setStep }: { step: Extract<Step, 
           e.preventDefault();
           setBusy(true);
           try {
-            onUnlocked(await unlock(step.stored!, pass));
+            const u = await unlock(step.stored!, pass);
+            await storeKeyFile(u.keyFile); // the file of this browser for all apps (ADR 0016)
+            onUnlocked(u);
           } catch (x) {
             console.warn(x);
             setErr(x instanceof WrongPassphraseError ? 'gate.unlock.wrong' : 'gate.errorGeneric');
@@ -469,10 +511,7 @@ function KeyStep({ step, onUnlocked, onCreate, setStep }: { step: Extract<Step, 
         <button
           type="button"
           class="link"
-          onClick={async () => {
-            await forgetKeyFile();
-            setStep({ ...step, stored: undefined });
-          }}
+          onClick={() => setStep({ ...step, stored: undefined, keyId: undefined })}
         >
           {t('gate.unlock.other')}
         </button>
@@ -483,32 +522,103 @@ function KeyStep({ step, onUnlocked, onCreate, setStep }: { step: Extract<Step, 
 }
 
 function keyFileName(name: string): string {
-  return `${name.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'klic'}.ukoly-key.json`;
+  return `${name.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'klic'}.oplogkey.json`;
 }
 
-function CreateStep({ root, bootstrap, onDone }: { root: Root; bootstrap: boolean; onDone: (u: Unlocked) => void }) {
+/** The trust root of a new installation: the user of `u` is the first admin. */
+const firstAdminRoot = (u: Unlocked): TrustRoot => ({
+  v: 1,
+  roots: [{ userId: uuidv7(), displayName: u.displayName, keyId: u.keyId, alg: 'Ed25519', publicKey: u.publicKey, cutoffs: null }],
+});
+
+/** A new installation with the stored master key file (for example of another app): no new key. */
+function SetupWithKey({ step, stored, onDone, onBack, onPick }: { step: Extract<Step, { s: 'install' }>; stored: MasterKeyFile; onDone: (u: Unlocked) => void; onBack: () => void; onPick: () => void }) {
+  const [pass, setPass] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<Key | null>(null);
+  return (
+    <Screen title={t('gate.setupWithKey.title')}>
+      <p>{t('gate.setupWithKey.text')}</p>
+      <p>
+        <strong>{stored.displayName}</strong>
+        {step.keyId && (
+          <>
+            {' · '}
+            <code>{fingerprint(step.keyId)}</code>
+          </>
+        )}
+      </p>
+      <form
+        class="stack"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setBusy(true);
+          setErr(null);
+          let u: Unlocked;
+          try {
+            u = await unlock(stored, pass);
+          } catch (x) {
+            console.warn(x);
+            setErr(x instanceof WrongPassphraseError ? 'gate.unlock.wrong' : 'gate.errorGeneric');
+            return setBusy(false);
+          }
+          try {
+            await new FsaStorage(step.root).writeNew(TRUST_ROOT_PATH, JSON.stringify(firstAdminRoot(u), null, 2));
+            onDone(u);
+          } catch (x) {
+            console.warn(x);
+            setErr('gate.errorGeneric');
+            setBusy(false);
+          }
+        }}
+      >
+        <label>
+          {t('gate.unlock.pass')}
+          <input type="password" autoFocus required autoComplete="current-password" value={pass} onInput={(e) => setPass((e.target as HTMLInputElement).value)} />
+        </label>
+        {err && <p class="error">{t(err)}</p>}
+        <button type="submit" class="primary" disabled={busy}>
+          {t('gate.setupWithKey.button')}
+        </button>
+        <div class="row wrap">
+          <button type="button" onClick={onBack}>
+            {t('gate.back')}
+          </button>
+          <button type="button" onClick={onPick}>
+            {t('top.changeFolder')}
+          </button>
+        </div>
+      </form>
+    </Screen>
+  );
+}
+
+function CreateStep({ root, bootstrap, onDone, onBack }: { root: Root; bootstrap: boolean; onDone: (u: Unlocked) => void; onBack: () => void }) {
   const [name, setName] = useState('');
   const [p1, setP1] = useState('');
   const [p2, setP2] = useState('');
   const [err, setErr] = useState<Key | null>(null);
   const [busy, setBusy] = useState(false);
   // The key is created 1 time. If the save of the key file is cancelled, the user saves again with the SAME key.
-  const [made, setMade] = useState<{ u: Unlocked; publicKey: string } | null>(null);
+  const [made, setMade] = useState<{ u: Unlocked } | null>(null);
+  // The shared key database has a key file that this app can use, or a value that it cannot use (for
+  // example a newer format of another app). A new key file replaces it in all apps of this browser.
+  const [stored, setStored] = useState<'none' | 'usable' | 'other'>('none');
+  useEffect(() => void (async () => setStored((await storedKeyFile()) ? 'usable' : (await hasStoredValue()) ? 'other' : 'none'))(), []);
 
-  const finish = async (m: { u: Unlocked; publicKey: string }) => {
-    const r = await saveTextFile(keyFileName(m.u.keyFile.displayName), JSON.stringify(m.u.keyFile, null, 2), 'application/json', t('file.keyDescription'), (h) => isInside(root, h));
+  const finish = async (m: { u: Unlocked }) => {
+    const r = await saveTextFile(keyFileName(m.u.displayName), JSON.stringify(m.u.keyFile, null, 2), 'application/json', t('file.keyDescription'), (h) => isInside(root, h));
     if (!r.saved) {
       setErr(r.reason === 'forbidden' ? 'gate.key.inside' : 'gate.key.saveCancelled');
       return;
     }
-    // Only after the key file is saved: keep the wrapped copy and write the trust root or the access request.
+    // Only after the key file is saved: keep the copy for all apps (ADR 0016) and write the trust root or the access request.
     await storeKeyFile(m.u.keyFile);
     const storage = new FsaStorage(root);
     if (bootstrap) {
-      const tr: TrustRoot = { v: 1, roots: [{ userId: uuidv7(), displayName: m.u.keyFile.displayName, keyId: m.u.keyFile.keyId, alg: 'Ed25519', publicKey: m.publicKey, cutoffs: null }] };
-      await storage.writeNew(TRUST_ROOT_PATH, JSON.stringify(tr, null, 2));
+      await storage.writeNew(TRUST_ROOT_PATH, JSON.stringify(firstAdminRoot(m.u), null, 2));
     } else {
-      const req = await createEnrollment(ENROLL_FORMAT, m.u.keyFile.displayName, m.u.keyFile.keyId, m.publicKey, new Date(), m.u.signer.sign);
+      const req = await createEnrollment(ENROLL_FORMAT, m.u.displayName, m.u.keyId, m.u.publicKey, new Date(), m.u.signer.sign);
       // A damaged request file of an earlier try: the waiting screen shows the error (requestState).
       await writeRequest(storage, req);
     }
@@ -526,8 +636,7 @@ function CreateStep({ root, bootstrap, onDone }: { root: Root; bootstrap: boolea
     try {
       let m = made;
       if (!m) {
-        const c = await createKey(name.trim(), p1);
-        m = { u: c.unlocked, publicKey: c.publicKey };
+        m = { u: await createKey(name.trim(), p1) };
         setMade(m);
       }
       await finish(m);
@@ -540,6 +649,7 @@ function CreateStep({ root, bootstrap, onDone }: { root: Root; bootstrap: boolea
   };
   return (
     <Screen title={bootstrap ? t('gate.newInstall.title') : t('gate.create.title')}>
+      {stored !== 'none' && <p class="note">{t(stored === 'usable' ? 'gate.create.replacesKey' : 'gate.create.replacesKeyOther')}</p>}
       <form
         class="stack"
         onSubmit={(e) => {
@@ -565,9 +675,17 @@ function CreateStep({ root, bootstrap, onDone }: { root: Root; bootstrap: boolea
         )}
         <p class="note">{t('gate.create.saveHint')}</p>
         {err && <p class="error">{t(err)}</p>}
-        <button type="submit" class="primary" disabled={busy}>
-          {bootstrap ? t('gate.newInstall.button') : t('gate.create.save')}
-        </button>
+        <div class="row wrap">
+          <button type="submit" class="primary" disabled={busy}>
+            {bootstrap ? t('gate.newInstall.button') : t('gate.create.save')}
+          </button>
+          {/* Not after the key is made: the user must save that key file (the same key). */}
+          {!made && (
+            <button type="button" disabled={busy} onClick={onBack}>
+              {t('gate.back')}
+            </button>
+          )}
+        </div>
       </form>
       <TrustRootInfo root={root} />
     </Screen>
@@ -605,7 +723,7 @@ function Waiting({ step, onApproved }: { step: Extract<Step, { s: 'waiting' }>; 
     timer.current = setInterval(async () => {
       try {
         await step.engine.scan('full');
-        if (domain.keyOwner(step.engine.state, step.u.keyFile.keyId) !== null) {
+        if (domain.keyOwner(step.engine.state, step.u.keyId) !== null) {
           clearInterval(timer.current);
           onApproved();
         }
@@ -616,7 +734,7 @@ function Waiting({ step, onApproved }: { step: Extract<Step, { s: 'waiting' }>; 
     }, secs * 1000);
     return () => clearInterval(timer.current);
   }, []);
-  const k = step.u.keyFile;
+  const k = step.u;
   const send = async () => {
     setErr(null);
     // The name in an older key file can have characters that the request does not permit.
@@ -639,7 +757,7 @@ function Waiting({ step, onApproved }: { step: Extract<Step, { s: 'waiting' }>; 
         <>
           <p>{t('gate.enroll.sent')}</p>
           <p class="fingerprint big">
-            <code dir="ltr">{fingerprint(step.u.keyFile.keyId)}</code>
+            <code dir="ltr">{fingerprint(step.u.keyId)}</code>
           </p>
           <p class="muted">{t('gate.enroll.waiting', { s: secs })}</p>
         </>

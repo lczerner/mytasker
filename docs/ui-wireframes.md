@@ -108,7 +108,7 @@ Click a column header to sort. Click again to reverse. The sort uses Czech colla
 ```text
 ┌ Úkoly ─────────────────────────────────────────┐   ┌ Odemknout ───────────────────────────┐
 │ Vyberte sdílenou složku Úkoly na OneDrive.     │   │ Eva Nová                             │
-│ [Vybrat složku]                                │   │ Soubor s klíčem: eva.ukoly-key ✓     │
+│ [Vybrat složku]                                │   │ Soubor s klíčem: eva.oplogkey.json ✓ │
 │                                                │   │ Heslo [••••••••••]                   │
 │ Nová instalace (jen pro prvního správce)       │   │                         [Odemknout]  │
 │ Mám nový počítač / jsem nový uživatel          │   └──────────────────────────────────────┘
@@ -118,7 +118,15 @@ Click a column header to sort. Click again to reverse. The sort uses Czech colla
 │     7QD2-MXAP-F4NW-Z3BH-5RK6                   │
 │ Čekáme na schválení… (kontrola každých 15 s)   │
 └────────────────────────────────────────────────┘
+┌ Nová instalace ────────────────────────────────┐   ┌ Nová instalace s vaším klíčem ───────┐
+│ Ve složce zatím není kořen důvěry. …           │   │ Eva Nová                             │
+│ [Vytvořit instalaci s tímto klíčem]            │   │ Heslo [••••••••••]                   │
+│ [Vytvořit novou instalaci] [Změnit složku]     │   │ [Vytvořit instalaci s tímto klíčem]  │
+└────────────────────────────────────────────────┘   │ [Zpět] [Změnit složku]               │
+                                                     └──────────────────────────────────────┘
 ```
+
+With a stored master key file (ADR 0016), the empty folder first shows "Nová instalace". **Změnit složku** is the primary button there, because the folder can be a folder that OneDrive did not sync yet. The passphrase form opens only after the click on **Vytvořit instalaci s tímto klíčem**.
 
 Unsupported browser (no File System Access API or no Ed25519):
 
