@@ -65,7 +65,7 @@ Hlavního správce (toho, kdo je zapsán v kořeni důvěry, tedy v souboru `app
 
 ### Ztracený nebo ukradený klíč
 
-1. Než klíč odvoláte, klikněte na **Načíst změny** (šipka do kruhu v horní liště), abyste viděli nejnovější změny.
+1. Než klíč odvoláte, klikněte na **Načíst změny** (kruhová šipka v horní liště), abyste viděli nejnovější změny.
 2. Otevřete **Správa → Uživatelé**. U klíče klikněte na **Odvolat klíč** a potvrďte.
 3. Uživatel vytvoří nový klíč a odešle žádost. Schvalte ji jako **Nový klíč pro uživatele …**.
 4. Při krádeži zkontrolujte v **Auditu** poslední změny tohoto klíče. Nežádoucí změny vraťte (kapitola 6).
