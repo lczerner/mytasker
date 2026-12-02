@@ -1,6 +1,6 @@
 # 0017. The design language of the Czerner Apps
 
-- Status: accepted (owner, 2026-12-02, Q-35 to Q-37)
+- Status: accepted (owner, 2026-12-02, Q-35 to Q-43)
 - Date: 2026-12-02
 
 ## Context
@@ -14,11 +14,11 @@
 3. The UI uses the class names of the design system (the class map `adopting.md` of the design system): `appbar`, `sidenav`, `infobar`, `btn`, `chip`, `tag`, `task`, `column`, `drawer`, `dialog`, `popover`, `notice` and the others. `src/ui/styles.css` has only what the design system does not have, and uses only tokens.
 4. Icons are inline SVG elements from the data of the package (`src/ui/Icon.tsx`), with no `innerHTML`: the CSP has Trusted Types. The emoji of the old UI (bell, alarm clock, comment, paperclip, waste basket) are gone.
 5. The task drawer starts below the app bar, so that the bell, the user select and the search stay usable while a task is open. The design system has this rule (Q-38): the app bar is above the drawer, and the drawer starts at `--drawer-top`. This app sets the variable (`useDrawerTop()` in `TaskPanel.tsx`).
-6. The theme is light. A dark theme comes later, when both apps use only tokens (open question Q-40).
+6. The theme is light. There is no dark theme yet (Q-40, owner, 2026-12-02).
 
 ## Consequences
 
 - 1 more linked repository to pin, check out in the CI and keep in step. `scripts/linked-ref.mjs` handles both linked packages with the same rules.
 - The app file is about 190 KB larger (the fonts and their notices).
 - The e2e tests use the new class names.
-- The Preact components stay in this app for now. They can move to the package when both apps use the same components (open question Q-39).
+- The Preact components stay in this app (Q-39, owner, 2026-12-02: not yet).

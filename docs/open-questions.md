@@ -4,18 +4,15 @@ Each open question has a proposal. When the owner answers, the question moves to
 
 ## 1. Open
 
-The design language of the Czerner Apps (ADR 0017, 2026-12-02). The owner decides these questions. The same decisions apply to system-vzdelavani (its `docs/open-questions.md`, Q-D4 to Q-D13).
-
-| ID | Question | Proposal |
-|---|---|---|
-| Q-39 | The Preact components (Icon, the status chip, the dialog and so on) are copies in each app. Move them to `czerner-apps-ui`? The package then needs `preact` as a peer dependency. | Not now. Move them when both apps use the same components and props. |
-| Q-40 | Dark theme: when, and where is the switch? | After the rewrite of both apps. A switch in the settings of each user, stored in the browser of the device, default light. |
-| Q-42 | The design system has rules for UI text: sentence case, no em dash, buttons are verbs, empty states explain, no exclamation marks. Apply them now or in a separate pull request? | A separate pull request, so that this change changes only the look. |
+No open questions.
 
 ## 2. Answered
 
 | ID | Question | Answer | Date |
 |---|---|---|---|
+| Q-39 | The Preact components (Icon, the status chip, the dialog and so on) are copies in each app. Move them to `czerner-apps-ui`? | Not yet. The components stay in each app. The same answer applies to system-vzdelavani (its Q-D9). | 2026-12-02 |
+| Q-40 | Dark theme: when, and where is the switch? | No dark theme yet. The same answer applies to system-vzdelavani (its Q-D8). | 2026-12-02 |
+| Q-42 | The design system has rules for UI text: sentence case, no em dash, buttons are verbs, empty states explain, no exclamation marks. Apply them now or in a separate pull request? | In the same pull request as the redesign. The same answer applies to system-vzdelavani (its Q-D7). | 2026-12-02 |
 | Q-38 | The design system puts the task drawer at the top of the window, so it covers the right part of the app bar. Change the design system so that the drawer starts below the app bar? | Yes. The design system and `bundle.css` now have it: the app bar is above the drawer, and the drawer starts at `--drawer-top`. This app sets the variable (`useDrawerTop()` in `TaskPanel.tsx`). | 2026-12-02 |
 | Q-41 | `bundle.css` had 2 defects in the app bar: a hovered button turned white, and the notification popover got the dark button style. Fix them in the design system and the package? | Yes. Fixed in the design system and in `czerner-apps-ui`. `src/ui/styles.css` has no correction any more. | 2026-12-02 |
 | Q-43 | The fonts are subsets (a "Modified Version" under OFL 1.1). The license files that came with the font packages declare no Reserved Font Name. Is the use of the names "IBM Plex Sans" and "JetBrains Mono" for the subsets correct? | Yes, it is fine. | 2026-12-02 |
