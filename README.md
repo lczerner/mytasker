@@ -16,17 +16,20 @@ Tasks is a task manager for a small team. It has no server. The app is 1 HTML fi
 
 ## Quick start (development)
 
-Requirements: Node.js 22 or later, Chromium for the build check and the browser tests, and the repository `oplog-core` next to this one:
+Requirements: Node.js 22 or later, Chromium for the build check and the browser tests, and the repositories `oplog-core` (the op-log core) and `czerner-apps-ui` (the design language of the Czerner Apps) next to this one:
 
 ```sh
 git clone https://github.com/lczerner/oplog-core.git ../oplog-core
 git -C ../oplog-core checkout "$(cat .oplog-core-ref)"   # the commit that this version uses
 npm ci --prefix ../oplog-core
+git clone https://github.com/lczerner/czerner-apps-ui.git ../czerner-apps-ui
+git -C ../czerner-apps-ui checkout "$(cat .czerner-apps-ui-ref)"
+npm ci --prefix ../czerner-apps-ui
 ```
 
 ```sh
 make install      # install the dependencies
-make check        # oplog-core check, typecheck, tests (unit, property, simulation), build check, SBOM
+make check        # oplog-core and czerner-apps-ui checks, typecheck, tests (unit, property, simulation), build check, SBOM
 make demo         # build the demo and print its URL (synthetic data in memory, nothing is saved)
 npm run test:e2e  # browser tests
 make release      # release package in release/app/ and SBOMs in release/sbom/ (clean tree at the tag v<version> only)
@@ -48,6 +51,8 @@ make check             # the oplog-core check uses OPLOG_CORE_DIR
 ```
 
 `npm sbom` accepts only `../oplog-core`. Thus `make check` skips the SBOM checks with a warning, and `make sbom` and `make release` fail. The CI runs the SBOM checks. Before a release, run `unset OPLOG_CORE_DIR` and `make oplog-core-link`.
+
+The same rules apply to the design package `czerner-apps-ui`: set `CZERNER_APPS_UI_DIR` and run `make czerner-apps-ui-link`.
 
 ## Deploy to OneDrive
 

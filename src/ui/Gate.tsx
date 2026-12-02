@@ -180,14 +180,14 @@ export function Gate() {
             <code>{step.reason}</code>
           </details>
           <div class="row wrap">
-            <button type="button" class="primary" onClick={step.retry}>
+            <button type="button" class="btn btn-primary" onClick={step.retry}>
               {t('gate.retry')}
             </button>
-            <button type="button" onClick={async () => (await forgetRoot().catch(() => undefined), setStep({ s: 'pick' }))}>
+            <button class="btn" type="button" onClick={async () => (await forgetRoot().catch(() => undefined), setStep({ s: 'pick' }))}>
               {t('top.changeFolder')}
             </button>
           </div>
-          {step.resetFailed && <p class="note">{t('gate.reset.failed')}</p>}
+          {step.resetFailed && <p class="notice note">{t('gate.reset.failed')}</p>}
           <ResetBrowserData />
         </Screen>
       );
@@ -222,7 +222,7 @@ export function Gate() {
           {step.error && <p class="error">{step.error}</p>}
           <button
             type="button"
-            class="primary"
+            class="btn btn-primary"
             onClick={async () => {
               let root: Root;
               try {
@@ -245,10 +245,10 @@ export function Gate() {
       return (
         <Screen title={t('gate.pick.title')}>
           <div class="row wrap">
-            <button type="button" class="primary" onClick={guard(async () => ((await rootPermission(step.root, true)) === 'granted' ? afterRoot(step.root) : setStep({ s: 'pick' })))}>
+            <button type="button" class="btn btn-primary" onClick={guard(async () => ((await rootPermission(step.root, true)) === 'granted' ? afterRoot(step.root) : setStep({ s: 'pick' })))}>
               {t('gate.permission', { name: step.root.name })}
             </button>
-            <button type="button" onClick={() => setStep({ s: 'pick' })}>
+            <button class="btn" type="button" onClick={() => setStep({ s: 'pick' })}>
               {t('top.changeFolder')}
             </button>
           </div>
@@ -272,14 +272,14 @@ export function Gate() {
           <p>{t('gate.newInstall.text')}</p>
           <div class="row wrap">
             {step.stored && (
-              <button type="button" onClick={() => setStep({ ...step, withKey: true })}>
+              <button class="btn" type="button" onClick={() => setStep({ ...step, withKey: true })}>
                 {t('gate.setupWithKey.button')}
               </button>
             )}
-            <button type="button" class={step.stored ? undefined : 'primary'} onClick={() => setStep({ s: 'create', root: step.root, bootstrap: true, back: step })}>
+            <button type="button" class={step.stored ? 'btn' : 'btn btn-primary'} onClick={() => setStep({ s: 'create', root: step.root, bootstrap: true, back: step })}>
               {t('gate.newInstall.button')}
             </button>
-            <button type="button" class={step.stored ? 'primary' : undefined} onClick={() => setStep({ s: 'pick' })}>
+            <button type="button" class={step.stored ? 'btn btn-primary' : 'btn'} onClick={() => setStep({ s: 'pick' })}>
               {t('top.changeFolder')}
             </button>
           </div>
@@ -294,10 +294,10 @@ export function Gate() {
             <code>{step.reason}</code>
           </details>
           <div class="row wrap">
-            <button type="button" class="primary" onClick={guard(() => afterRoot(step.root))}>
+            <button type="button" class="btn btn-primary" onClick={guard(() => afterRoot(step.root))}>
               {t('gate.retry')}
             </button>
-            <button type="button" onClick={async () => (await forgetRoot().catch(() => undefined), setStep({ s: 'pick' }))}>
+            <button class="btn" type="button" onClick={async () => (await forgetRoot().catch(() => undefined), setStep({ s: 'pick' }))}>
               {t('top.changeFolder')}
             </button>
           </div>
@@ -327,10 +327,10 @@ export function Gate() {
         <Screen title={t('appName')}>
           <p>{t('gate.removed')}</p>
           <div class="row wrap">
-            <button type="button" onClick={() => otherKey(step.root)}>
+            <button class="btn" type="button" onClick={() => otherKey(step.root)}>
               {t('gate.unlock.other')}
             </button>
-            <button type="button" onClick={async () => (await forgetRoot().catch(() => undefined), setStep({ s: 'pick' }))}>
+            <button class="btn" type="button" onClick={async () => (await forgetRoot().catch(() => undefined), setStep({ s: 'pick' }))}>
               {t('top.changeFolder')}
             </button>
           </div>
@@ -369,13 +369,17 @@ function Screen({ title, children }: { title: string; children: preact.Component
       <main class="gate">
         <div class="gate-box">
           <div class="gate-top">
-            <p class="brand">
-              <span aria-hidden="true">✓</span> {t('appName')}
-            </p>
-            <LangButton />
+            <span class="mark" aria-hidden="true">
+              úk
+            </span>
+            <p class="brand">{t('appName')}</p>
+            <span class="spacer" />
+            <LangButton small />
           </div>
-          <h1>{title}</h1>
-          {children}
+          <div class="gate-body">
+            <h1>{title}</h1>
+            {children}
+          </div>
         </div>
       </main>
       <Footer />
@@ -406,18 +410,18 @@ function ResetBrowserData() {
   const [ask, setAsk] = useState(false);
   if (!ask)
     return (
-      <button type="button" class="link" onClick={() => setAsk(true)}>
+      <button type="button" class="btn-link" onClick={() => setAsk(true)}>
         {t('gate.reset.button')}
       </button>
     );
   return (
     <div class="stack">
-      <p class="note">{t('gate.reset.confirm')}</p>
+      <p class="notice note">{t('gate.reset.confirm')}</p>
       <div class="row wrap">
-        <button type="button" class="danger" onClick={() => (sessionStorage.setItem(RESET_FLAG, '1'), location.reload())}>
+        <button type="button" class="btn btn-danger" onClick={() => (sessionStorage.setItem(RESET_FLAG, '1'), location.reload())}>
           {t('gate.reset.do')}
         </button>
-        <button type="button" onClick={() => setAsk(false)}>
+        <button class="btn" type="button" onClick={() => setAsk(false)}>
           {t('dlg.cancel')}
         </button>
       </div>
@@ -463,10 +467,10 @@ function KeyStep({ step, onUnlocked, onCreate, setStep }: { step: Extract<Step, 
       <Screen title={t('gate.key.title')}>
         {err && <p class="error">{t(err)}</p>}
         <div class="stack">
-          <button type="button" class="primary" onClick={open}>
+          <button type="button" class="btn btn-primary" onClick={open}>
             {t('gate.key.open')}
           </button>
-          <button type="button" onClick={onCreate}>
+          <button class="btn" type="button" onClick={onCreate}>
             {t('gate.key.new')}
           </button>
         </div>
@@ -505,12 +509,12 @@ function KeyStep({ step, onUnlocked, onCreate, setStep }: { step: Extract<Step, 
           <input type="password" autoFocus required autoComplete="current-password" value={pass} onInput={(e) => setPass((e.target as HTMLInputElement).value)} />
         </label>
         {err && <p class="error">{t(err)}</p>}
-        <button type="submit" class="primary" disabled={busy}>
+        <button type="submit" class="btn btn-primary" disabled={busy}>
           {t('gate.unlock.button')}
         </button>
         <button
           type="button"
-          class="link"
+          class="btn-link"
           onClick={() => setStep({ ...step, stored: undefined, keyId: undefined })}
         >
           {t('gate.unlock.other')}
@@ -577,14 +581,14 @@ function SetupWithKey({ step, stored, onDone, onBack, onPick }: { step: Extract<
           <input type="password" autoFocus required autoComplete="current-password" value={pass} onInput={(e) => setPass((e.target as HTMLInputElement).value)} />
         </label>
         {err && <p class="error">{t(err)}</p>}
-        <button type="submit" class="primary" disabled={busy}>
+        <button type="submit" class="btn btn-primary" disabled={busy}>
           {t('gate.setupWithKey.button')}
         </button>
         <div class="row wrap">
-          <button type="button" onClick={onBack}>
+          <button class="btn" type="button" onClick={onBack}>
             {t('gate.back')}
           </button>
-          <button type="button" onClick={onPick}>
+          <button class="btn" type="button" onClick={onPick}>
             {t('top.changeFolder')}
           </button>
         </div>
@@ -649,7 +653,7 @@ function CreateStep({ root, bootstrap, onDone, onBack }: { root: Root; bootstrap
   };
   return (
     <Screen title={bootstrap ? t('gate.newInstall.title') : t('gate.create.title')}>
-      {stored !== 'none' && <p class="note">{t(stored === 'usable' ? 'gate.create.replacesKey' : 'gate.create.replacesKeyOther')}</p>}
+      {stored !== 'none' && <p class="notice note">{t(stored === 'usable' ? 'gate.create.replacesKey' : 'gate.create.replacesKeyOther')}</p>}
       <form
         class="stack"
         onSubmit={(e) => {
@@ -673,15 +677,15 @@ function CreateStep({ root, bootstrap, onDone, onBack }: { root: Root; bootstrap
             </label>
           </>
         )}
-        <p class="note">{t('gate.create.saveHint')}</p>
+        <p class="notice note">{t('gate.create.saveHint')}</p>
         {err && <p class="error">{t(err)}</p>}
         <div class="row wrap">
-          <button type="submit" class="primary" disabled={busy}>
+          <button type="submit" class="btn btn-primary" disabled={busy}>
             {bootstrap ? t('gate.newInstall.button') : t('gate.create.save')}
           </button>
           {/* Not after the key is made: the user must save that key file (the same key). */}
           {!made && (
-            <button type="button" disabled={busy} onClick={onBack}>
+            <button class="btn" type="button" disabled={busy} onClick={onBack}>
               {t('gate.back')}
             </button>
           )}
@@ -698,7 +702,7 @@ function CreateStep({ root, bootstrap, onDone, onBack }: { root: Root; bootstrap
  */
 function TrustRootChanged({ known, current }: { known: TrustRoot | null; current: TrustRoot | null }) {
   return (
-    <div class="warn" role="alert">
+    <div class="notice notice-warning warn" role="alert">
       <p>{t('trust.changedWaiting')}</p>
       {known && (
         <div class="small">
@@ -762,7 +766,7 @@ function Waiting({ step, onApproved }: { step: Extract<Step, { s: 'waiting' }>; 
           <p class="muted">{t('gate.enroll.waiting', { s: secs })}</p>
         </>
       ) : (
-        <button type="button" class="primary" onClick={send}>
+        <button type="button" class="btn btn-primary" onClick={send}>
           {t('gate.enroll.send')}
         </button>
       )}

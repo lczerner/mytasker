@@ -13,6 +13,11 @@ import { ErrorBoundary } from './ErrorBoundary';
 import { Gate } from './Gate';
 import { t } from './i18n';
 import { initLang, LangProvider } from './lang';
+// The design language of the Czerner Apps (czerner-apps-ui): fonts, tokens, the shared stylesheet,
+// then the styles of this app. The build inlines the font files as data: URLs (CSP font-src data:).
+import 'czerner-apps-ui/fonts.css';
+import 'czerner-apps-ui/tokens.css';
+import 'czerner-apps-ui/bundle.css';
 import './styles.css';
 
 function DemoRoot({ size, first }: { size: 'small' | 'large'; first: string }) {
@@ -27,7 +32,7 @@ function DemoRoot({ size, first }: { size: 'small' | 'large'; first: string }) {
     const e = demo.engineFor();
     void e.scan().then(() => setEngine(e));
   }, [demo, user]);
-  if (!demo || !engine) return <p class="gate">{t('gate.loading')}</p>;
+  if (!demo || !engine) return <p class="gate loading">{t('gate.loading')}</p>;
   const u = demo.users.find((x) => x.id === user) ?? demo.users[0];
   return (
     <App
@@ -66,7 +71,7 @@ function PerfRoot({ tasks, per }: { tasks: number; per: number }) {
       setRun({ engine, storage, data });
     })();
   }, []);
-  if (!run) return <p class="gate">{t('gate.loading')}</p>;
+  if (!run) return <p class="gate loading">{t('gate.loading')}</p>;
   const u = run.data.users[0];
   return <App engine={run.engine} storage={run.storage} me={{ userId: u.id, keyId: u.keyId, signer: u.signer }} demo onLock={() => location.reload()} userData={demoUserData(u.id)} />;
 }

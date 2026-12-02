@@ -86,4 +86,14 @@ describe('build check of URLs (urlErrors)', () => {
     expect(urlErrors('http://www.w3.org.attacker.test/')).toEqual(['http://www.w3.org.attacker.test/']);
     expect(urlErrors('https://www.w3.org/ wss://example.invalid/')).toEqual(['https://www.w3.org/', 'wss://example.invalid/']);
   });
+
+  it('permits the 2 URLs of the font license text only exactly', () => {
+    expect(urlErrors('see http://scripts.sil.org/OFL and https://github.com/JetBrains/JetBrainsMono')).toEqual([]);
+    expect(urlErrors('https://scripts.sil.org/OFL http://scripts.sil.org/OFL/x https://github.com/JetBrains/JetBrainsMono/x https://github.com/x')).toEqual([
+      'https://scripts.sil.org/OFL',
+      'http://scripts.sil.org/OFL/x',
+      'https://github.com/JetBrains/JetBrainsMono/x',
+      'https://github.com/x',
+    ]);
+  });
 });

@@ -20,7 +20,7 @@ async function leaks(page: Page): Promise<string[]> {
     const out: string[] = [];
     const doc = document.scrollingElement!;
     if (doc.scrollWidth > window.innerWidth + 1) out.push(`page scrolls sideways: ${doc.scrollWidth} > ${window.innerWidth}`);
-    for (const el of document.querySelectorAll<HTMLElement>('.card, .drawer, .page, td, th, .col, .side a, .top, .task-head, .sec, .enroll, .chips, .filters')) {
+    for (const el of document.querySelectorAll<HTMLElement>('.task, .drawer, .page, td, th, .column, .side a, .top, .task-head, .sec, .enroll, .filter-chips, .filter-row')) {
       const cs = getComputedStyle(el);
       if (/(auto|scroll|hidden)/.test(cs.overflowX)) continue;
       if (el.scrollWidth > el.clientWidth + 2) out.push(`${el.className || el.tagName}: ${el.scrollWidth} > ${el.clientWidth} (${(el.textContent ?? '').slice(0, 40)})`);

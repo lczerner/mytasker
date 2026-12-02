@@ -34,14 +34,14 @@ export class ErrorBoundary extends Component<Props, { error: unknown }> {
     const { kind = 'page', onClose, children } = this.props;
     if (this.state.error === null) return children;
     const box = (
-      <div class="warn crash" role="alert">
+      <div class="notice notice-danger warn crash" role="alert">
         <p>{t('msg.crash')}</p>
         <p class="row wrap">
-          <button type="button" onClick={() => location.reload()}>
+          <button class="btn" type="button" onClick={() => location.reload()}>
             {t('msg.crashReload')}
           </button>
           {onClose && (
-            <button type="button" onClick={onClose}>
+            <button class="btn" type="button" onClick={onClose}>
               {t('task.close')}
             </button>
           )}
@@ -52,7 +52,9 @@ export class ErrorBoundary extends Component<Props, { error: unknown }> {
     if (kind === 'app')
       return (
         <main class="gate">
-          <div class="gate-box">{box}</div>
+          <div class="gate-box">
+            <div class="gate-body">{box}</div>
+          </div>
         </main>
       );
     return box;

@@ -26,6 +26,7 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
+    "czerner-apps-ui": "file:../czerner-apps-ui",
     "oplog-core": "file:../oplog-core",
     "preact": "^11.2.0"
   },

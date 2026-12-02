@@ -37,7 +37,7 @@ Když od počítače odcházíte, klikněte vpravo nahoře na **Zamknout**. Pro 
 
 ## 4. Co v aplikaci najdete
 
-- **Horní lišta:** hledání (klávesa **/**), tlačítko **+ Nový úkol** (klávesa **N**), načtení změn, zvonek s upozorněními, vaše jméno a tlačítko **English**.
+- **Horní lišta:** hledání (klávesa **/**), tlačítko **Nový úkol** (klávesa **N**), tlačítko **Načíst změny** (šipka do kruhu), zvonek s upozorněními, vaše jméno a tlačítko **English**.
 - **Levý panel:** pohledy na úkoly (seznam níže) a nápověda.
 - **Tabule a Tabulka:** přepínač vpravo nahoře. Tabule má sloupce podle stavu. Tabulku můžete řadit kliknutím na záhlaví sloupce.
 - **Filtry:** štítky, řešitelé a stav. Aktivní filtr zrušíte křížkem nebo tlačítkem **Zrušit filtry**.
@@ -79,7 +79,7 @@ U názvu i popisu klikněte na **Upravit**. V popisu můžete použít jednoduch
 
 Termín je nepovinný. Zadejte datum a případně čas. Bez času platí termín do konce dne (23:59). Všechny časy jsou uvedeny v českém čase.
 
-Úkol **blízko termínu** má žlutou značku, úkol **po termínu** červenou. Kolik dní předem se úkol označí, nastavuje správce.
+U úkolu **blízko termínu** je u data ikona hodin a slovo „brzy“. Úkol **po termínu** má červený rámeček, u data ikonu výstrahy a slova „po termínu“. Kolik dní předem se úkol označí, nastavuje správce.
 
 ### Podúkoly
 
@@ -177,7 +177,7 @@ Když máte v panelu úkolu neuložený text, klávesy **N**, **?** a **Esc** ni
 - **„Tento prohlížeč aplikaci Úkoly nepodporuje“:** aktualizujte Edge nebo Chrome na verzi 137 nebo novější.
 - **„Ve vybrané složce chybí podsložka app“:** vybrali jste špatnou složku. Vyberte hlavní složku Úkoly, ne podsložku.
 - **„Nesprávné heslo nebo poškozený soubor s klíčem“:** zkontrolujte heslo a klávesu Caps Lock. Zkontrolujte, že otevíráte svůj soubor s klíčem.
-- **Nevidím změny kolegy:** počkejte na synchronizaci OneDrive a klikněte na **↻**. Zkontrolujte ikonu OneDrive na hlavním panelu: musí ukazovat, že je vše aktuální.
+- **Nevidím změny kolegy:** počkejte na synchronizaci OneDrive a klikněte na **Načíst změny** (šipka do kruhu v horní liště). Zkontrolujte ikonu OneDrive na hlavním panelu: musí ukazovat, že je vše aktuální.
 - **Moje změna se neuložila:** aplikace zobrazí chybové hlášení. Obvykle chybí přístup ke složce: obnovte stránku a přístup znovu povolte.
 - **„Váš přístup byl ukončen“:** správce vám odebral přístup. Obraťte se na správce.
 - **Nahoře na stránce je upozornění „Správce vás odebral z aplikace“:** správce vás odebral, když byla aplikace otevřená. Načtené úkoly můžete dál číst, ale žádná změna se neuloží. Pokud přístup znovu potřebujete, obraťte se na správce.

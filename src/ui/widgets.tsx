@@ -7,7 +7,8 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Status } from '../domain/constants';
 import { fold } from '../domain/text';
 import { dueState, type Due } from '../domain/view';
-import { STATUS_ICON, useApp } from './ctx';
+import { useApp } from './ctx';
+import { Icon, type IconName } from './Icon';
 import { fmtDateTime, statusLabel, t } from './i18n';
 
 /**
@@ -45,10 +46,22 @@ export function useOnce(): [boolean, <T>(f: () => Promise<T>, ev?: { detail: num
   return [busy, run, isBusy];
 }
 
+/** The status chip of each status (the design system, StatusChip): a ground, an icon and a word. */
+const STATUS_CHIP: Record<Status, { kind: string; icon: IconName }> = {
+  new: { kind: '', icon: 'circle' },
+  assigned: { kind: 'chip-info', icon: 'user' },
+  postponed: { kind: 'chip-warning', icon: 'pause' },
+  done: { kind: 'chip-success', icon: 'check' },
+  verified: { kind: 'chip-planned', icon: 'shield' },
+  deleted: { kind: '', icon: 'trash' },
+};
+
 export function StatusBadge({ status }: { status: Status }) {
+  const c = STATUS_CHIP[status];
   return (
-    <span class={`status status-${status}`}>
-      <span aria-hidden="true">{STATUS_ICON[status]}</span> {statusLabel(status)}
+    <span class={`chip status status-${status} ${c.kind}`}>
+      <Icon name={c.icon} />
+      {statusLabel(status)}
     </span>
   );
 }
@@ -58,7 +71,7 @@ export function initials(name: string): string {
   return ((p[0]?.[0] ?? '?') + (p.length > 1 ? p[p.length - 1][0] : '')).toUpperCase();
 }
 
-/** A stable color index (0–7) from a string. */
+/** A stable color index (0–7) from a string. A tag gets the class tag-<index + 1>. */
 export function hue(s: string): number {
   let h = 0;
   for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
@@ -69,7 +82,7 @@ export function Avatar({ userId }: { userId: string }) {
   const { userName } = useApp();
   const name = userName(userId);
   return (
-    <span class={`avatar c${hue(userId)}`} title={name} role="img" aria-label={name}>
+    <span class="avatar" title={name} role="img" aria-label={name}>
       {initials(name)}
     </span>
   );
@@ -77,11 +90,11 @@ export function Avatar({ userId }: { userId: string }) {
 
 export function TagChip({ tag, onRemove }: { tag: { id: string; name: string }; onRemove?: (e: MouseEvent) => void }) {
   return (
-    <span class={`tag c${hue(tag.id)}`} title={tag.name}>
+    <span class={`tag tag-${hue(tag.id) + 1}${onRemove ? ' tag-removable' : ''}`} title={tag.name}>
       {tag.name}
       {onRemove && (
         <button type="button" class="chip-x" onClick={onRemove} aria-label={t('task.tagRemove', { name: tag.name })}>
-          ×
+          <Icon name="x" />
         </button>
       )}
     </span>
@@ -94,10 +107,11 @@ export function DueLabel({ due, status, short }: { due: Due | null; status: Stat
   const s = dueState({ due, status }, now, settings.dueSoonDays);
   return (
     <span class={`due ${s ?? ''}`}>
-      {s === 'overdue' && <span aria-hidden="true">‼ </span>}
-      {s === 'soon' && <span aria-hidden="true">⏰ </span>}
-      {fmtDateTime(due.at, due.allDay)}
-      {s && <span class="due-word"> {t(s === 'overdue' ? 'due.overdue' : 'due.soon')}</span>}
+      <Icon name={s === 'overdue' ? 'alert' : s === 'soon' ? 'clock' : 'calendar'} />
+      <span>
+        {fmtDateTime(due.at, due.allDay)}
+        {s && <span class="due-word"> · {t(s === 'overdue' ? 'due.overdue' : 'due.soon')}</span>}
+      </span>
     </span>
   );
 }
@@ -112,6 +126,9 @@ export function Dialog({ title, onClose, children, wide }: { title: string; onCl
     // If the opener is removed (for example a status button after the status change), the task panel gets the focus.
     const container = opener?.closest<HTMLElement>('.drawer') ?? null;
     if (!d.open) d.showModal();
+    // The first control of the body gets the focus, not the close button of the header. An element
+    // with autofocus (for example the safe button of a confirmation) keeps it.
+    if (!d.querySelector('[autofocus]')) d.querySelector<HTMLElement>('.dialog-body :is(input, select, textarea, button, a[href]):not([disabled]):not([type="hidden"])')?.focus();
     const cancel = (e: Event) => {
       e.preventDefault();
       onClose();
@@ -128,9 +145,14 @@ export function Dialog({ title, onClose, children, wide }: { title: string; onCl
     };
   }, []);
   return (
-    <dialog ref={ref} class={wide ? 'wide' : ''} aria-label={title}>
-      <h2>{title}</h2>
-      {children}
+    <dialog ref={ref} class={wide ? 'dialog wide' : 'dialog'} aria-label={title}>
+      <div class="dialog-head">
+        <h2>{title}</h2>
+        <button type="button" class="btn btn-ghost btn-icon" aria-label={t('task.close')} onClick={onClose}>
+          <Icon name="x" />
+        </button>
+      </div>
+      <div class="dialog-body">{children}</div>
     </dialog>
   );
 }
@@ -159,7 +181,7 @@ export function Picker({ items, onPick, label, create, onClose }: { items: PickI
     <div class="picker" onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), onClose())}>
       <input
         ref={input}
-        type="text"
+        type="search"
         aria-label={label}
         placeholder={label}
         value={q}
@@ -172,17 +194,17 @@ export function Picker({ items, onPick, label, create, onClose }: { items: PickI
           else if (create && q.trim()) (create(q.trim()), onClose());
         }}
       />
-      <ul>
+      <ul class="picker-list">
         {list.map((i) => (
           <li key={i.id}>
-            <button type="button" onClick={() => choose(i.id)}>
+            <button type="button" class="pick" onClick={() => choose(i.id)}>
               {i.label}
             </button>
           </li>
         ))}
         {create && q.trim() && !exact && (
           <li>
-            <button type="button" class="create" onClick={() => (create(q.trim()), onClose())}>
+            <button type="button" class="pick create" onClick={() => (create(q.trim()), onClose())}>
               {t('task.tagNew', { name: q.trim() })}
             </button>
           </li>

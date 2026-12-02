@@ -11,6 +11,7 @@ import { AdminPage } from './admin';
 import { HelpPage } from './Help';
 import { Ctx, focusTask, href, parseRoute, useApp, type AppCtx, type Me, type Model, type Toast, type UserInfo } from './ctx';
 import { NewTaskDialog } from './dialogs';
+import { Icon } from './Icon';
 import { ErrorBoundary } from './ErrorBoundary';
 import { Footer } from './Footer';
 import { Bell, StartBanner, useNotifications, type UserData } from './Notifications';
@@ -333,7 +334,7 @@ function AccessNotice() {
   const access = useMemo(() => ownAccess(ctx.engine.state, ctx.me.keyId, ctx.engine.trustRoot), [ctx.version, ctx.me.keyId]);
   if (access === 'active') return null;
   return (
-    <p class="warn trust-banner access-banner" role="alert">
+    <p class="banner banner-danger trust-banner access-banner" role="alert">
       {access === 'userRemoved' ? t('access.removed') : t('access.revoked', { lock: quote(t('top.lock')), other: quote(t('gate.unlock.other')), create: quote(t('gate.key.new')) })}
     </p>
   );
@@ -381,16 +382,17 @@ function Shell(props: ShellProps) {
       <a class="skip-link" href="#main" onClick={(e) => (e.preventDefault(), document.getElementById('main')?.focus())}>
         {t('nav.skip')}
       </a>
-      {demo && <div class="demo-banner">{t('demo.banner')}</div>}
+      {demo && <div class="demo-strip demo-banner">{t('demo.banner')}</div>}
       {isAdmin && ctx.engine.trustRootChanged && (
-        <p class="warn trust-banner" role="alert">
+        <p class="banner banner-danger trust-banner" role="alert">
           {t('trust.changedAdmin')} <a href="#/admin/integrity">{t('admin.integrity')}</a>
         </p>
       )}
       <AccessNotice />
-      <header class="top">
-        <a class="brand" href="#/all">
-          <span aria-hidden="true">✓</span> {t('appName')}
+      <header class="appbar top">
+        <a class="appbar-brand brand" href="#/all">
+          <span class="mark" aria-hidden="true">úk</span>
+          {t('appName')}
         </a>
         <form
           class="search"
@@ -414,15 +416,17 @@ function Shell(props: ShellProps) {
               setHash(h);
             }}
           />
+          <Icon name="search" />
         </form>
-        <button type="button" class="primary" data-leaves-task onClick={() => setNewTask(true)} title="N">
-          + {t('top.new')}
+        <button type="button" class="btn btn-primary" data-leaves-task onClick={() => setNewTask(true)} title="N">
+          <Icon name="plus" />
+          {t('top.new')}
         </button>
-        <button type="button" onClick={() => refresh('full')} aria-label={t('top.refresh')} title={t('top.refresh')}>
-          ↻
-        </button>
-        <Bell model={notif} />
-        <span class="me">
+        <span class="appbar-end me">
+          <button type="button" class="btn btn-icon" onClick={() => refresh('full')} aria-label={t('top.refresh')} title={t('top.refresh')}>
+            <Icon name="refresh" />
+          </button>
+          <Bell model={notif} />
           {demo && props.demoUsers ? (
             <label>
               <span class="sr-only">{t('demo.as')}</span>
@@ -439,66 +443,53 @@ function Shell(props: ShellProps) {
           )}
           <LangButton small />
           {!demo && (
-            <button type="button" class="link small" onClick={props.onLock}>
+            <button type="button" class="btn btn-sm" onClick={props.onLock}>
+              <Icon name="lock" />
               {t('top.lock')}
             </button>
           )}
         </span>
       </header>
       {notif.ready && <StartBanner />}
-      <div class="layout">
-        <nav class="side" aria-label={t('nav.main')}>
-          <ul>
-            {listKinds
-              .filter((k) => k !== 'review' || isVerifier)
-              .map((k) => (
-                <li key={k}>
-                  <a href={href([k])} aria-current={page === k ? 'page' : undefined}>
-                    <span>{t(`nav.${k}` as Key)}</span>
-                    <span class={`badge ${k === 'mine' && overdueMine ? 'alert' : ''}`}>
-                      {count(k)}
-                      {notif.ready && dot(k) && (
-                        <span class="dot" title={t('notif.dot')}>
-                          •
-                        </span>
-                      )}
-                    </span>
-                  </a>
-                </li>
-              ))}
-          </ul>
+      <div class="shell layout">
+        <nav class="sidenav side" aria-label={t('nav.main')}>
+          {listKinds
+            .filter((k) => k !== 'review' || isVerifier)
+            .map((k) => (
+              <a key={k} href={href([k])} aria-current={page === k ? 'page' : undefined}>
+                <span>{t(`nav.${k}` as Key)}</span>
+                {notif.ready && dot(k) && (
+                  <span class="dot" title={t('notif.dot')}>
+                    <span class="sr-only">{t('notif.dot')}</span>
+                  </span>
+                )}
+                {/* The count needs an action (count-signal) when the view has an overdue task of the user. */}
+                <span class={`count badge ${k === 'mine' && overdueMine ? 'count-signal alert' : ''}`}>{count(k)}</span>
+              </a>
+            ))}
           {isAdmin && (
             <>
-              <h2 class="side-head">{t('nav.admin')}</h2>
-              <ul>
-                {(['trash', 'users', 'enroll', 'tags', 'settings', 'checkpoints', 'audit', 'integrity'] as const).map((p) => (
-                  <li key={p}>
-                    <a href={href(['admin', p])} aria-current={page === 'admin' && route.path[1] === p ? 'page' : undefined}>
-                      <span>{t(`nav.${p}` as Key)}</span>
-                      {p === 'integrity' && issues > 0 && <span class="badge alert">{issues}</span>}
-                    </a>
-                  </li>
-                ))}
-              </ul>
+              <h2 class="sidenav-head side-head">{t('nav.admin')}</h2>
+              {(['trash', 'users', 'enroll', 'tags', 'settings', 'checkpoints', 'audit', 'integrity'] as const).map((p) => (
+                <a key={p} href={href(['admin', p])} aria-current={page === 'admin' && route.path[1] === p ? 'page' : undefined}>
+                  <span>{t(`nav.${p}` as Key)}</span>
+                  {p === 'integrity' && issues > 0 && <span class="count count-danger badge alert">{issues}</span>}
+                </a>
+              ))}
             </>
           )}
-          <ul class="side-help">
-            <li>
-              <a href={href(['help'])} aria-current={page === 'help' && route.path[1] !== 'admin' ? 'page' : undefined} title="?">
-                <span>{t('help.user')}</span>
-              </a>
-            </li>
-            {isAdmin && (
-              <li>
-                <a href={href(['help', 'admin'])} aria-current={page === 'help' && route.path[1] === 'admin' ? 'page' : undefined}>
-                  <span>{t('help.admin')}</span>
-                </a>
-              </li>
-            )}
-          </ul>
-          <p class="side-foot muted small">{t('top.updated', { when: fmtRelative(new Date(updated).toISOString(), now) })}</p>
+          <div class="sidenav-sep" />
+          <a class="side-help" href={href(['help'])} aria-current={page === 'help' && route.path[1] !== 'admin' ? 'page' : undefined} title="?">
+            <span>{t('help.user')}</span>
+          </a>
+          {isAdmin && (
+            <a href={href(['help', 'admin'])} aria-current={page === 'help' && route.path[1] === 'admin' ? 'page' : undefined}>
+              <span>{t('help.admin')}</span>
+            </a>
+          )}
+          <p class="side-foot subtle small">{t('top.updated', { when: fmtRelative(new Date(updated).toISOString(), now) })}</p>
         </nav>
-        <main id="main" tabIndex={-1} data-route={hash}>
+        <main id="main" class="main" tabIndex={-1} data-route={hash}>
           {/* An error in a page (for example the audit page) leaves the shell usable. Another page removes the message. */}
           <ErrorBoundary resetKey={route.path.join('/')}>
             {listKinds.includes(page as ListKind) ? (
@@ -522,8 +513,10 @@ function Shell(props: ShellProps) {
       <Footer helpHref={href(['help'])} />
       <div class="toasts" role="status" aria-live="polite">
         {toasts.map((x) => (
-          <div key={x.id} class={`toast toast-${x.kind}`}>
-            {x.text}
+          <div key={x.id} class={`toast toast-${x.kind} ${x.kind === 'ok' ? 'toast-success' : x.kind === 'error' ? 'toast-danger' : ''}`}>
+            {x.kind === 'ok' && <Icon name="check" />}
+            {x.kind === 'error' && <Icon name="alert" />}
+            <span>{x.text}</span>
           </div>
         ))}
       </div>

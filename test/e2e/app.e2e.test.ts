@@ -62,7 +62,15 @@ describe('demo mode over file://', () => {
     // Mark done: the dialog warns about the open subtask.
     await page.click('.drawer .task-head button:has-text("Hotovo")');
     await page.waitForSelector('dialog[open] .warn:has-text("1 z 1")');
-    await page.click('dialog[open] button.primary');
+    // The focus starts on the first field, not on the close button of the dialog header.
+    expect(await page.evaluate(() => (document.activeElement as HTMLInputElement | null)?.type)).toBe('date');
+    // The close button of the header closes the dialog and writes nothing.
+    await page.click('dialog[open] .dialog-head button[aria-label="Zavřít"]');
+    await page.waitForSelector('dialog[open]', { state: 'detached' });
+    expect(await page.textContent('.drawer .task-head .status')).toContain('Přiřazeno');
+    await page.click('.drawer .task-head button:has-text("Hotovo")');
+    await page.waitForSelector('dialog[open] .warn:has-text("1 z 1")');
+    await page.click('dialog[open] button.btn-primary');
     await page.waitForSelector('.drawer .task-head .status:has-text("Hotovo")');
     // Petr is not a verifier: no "Zkontrolováno" button.
     expect(await page.locator('.drawer .task-head button:has-text("Zkontrolováno")').count()).toBe(0);
@@ -72,11 +80,11 @@ describe('demo mode over file://', () => {
     await page.waitForSelector('.drawer', { state: 'detached' });
     await page.keyboard.press('/');
     await page.keyboard.type('skoleni e2e');
-    await page.waitForFunction(() => document.querySelectorAll('.card').length === 1);
-    await page.click('.seg button:has-text("Tabulka")');
+    await page.waitForFunction(() => document.querySelectorAll('.task').length === 1);
+    await page.click('.segmented button:has-text("Tabulka")');
     await page.waitForSelector('table.tasks td a:has-text("Připravit školení e2e")');
-    expect(await page.locator('.chips .fchip').count()).toBe(1);
-    await page.click('.chips button:has-text("Zrušit filtry")');
+    expect(await page.locator('.filter-chips .filter-chip').count()).toBe(1);
+    await page.click('.filter-chips button:has-text("Zrušit filtry")');
     await page.waitForFunction(() => document.querySelectorAll('table.tasks tbody tr').length > 5);
 
     // Switch the demo user to Věra (verifier) and verify the task.
@@ -499,7 +507,7 @@ describe('real flow with a folder (OPFS instead of the native dialogs, http://12
     // The audit page lists the rejected ops, and its filters work.
     await page.evaluate(() => (location.hash = '#/admin/audit'));
     await page.waitForSelector('table.audit tr.rejected:has-text("__proto__")');
-    await page.click('table.audit tr.rejected:has-text("toString") button.link');
+    await page.click('table.audit tr.rejected:has-text("toString") button.btn-link');
     await page.waitForSelector('.change-detail');
     await page.selectOption('select[aria-label="Změna"]', 'toString');
     await page.waitForSelector('text=Zobrazena 1 změna');

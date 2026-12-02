@@ -48,7 +48,7 @@ function Users() {
     <section class="page">
       <h1>{t('admin.users')}</h1>
       <div class="table-box">
-        <table>
+        <table class="table">
           <thead>
             <tr>
               <th scope="col">{t('admin.user')}</th>
@@ -81,7 +81,7 @@ function Users() {
                         {!k.cutoff && !k.root && u.status === 'active' && k.id !== app.me.keyId && (
                           <>
                             {' '}
-                            <button type="button" class="link small danger-link" onClick={() => setRevoking({ keyId: k.id, userId: u.id })}>
+                            <button type="button" class="btn-link small danger-link" onClick={() => setRevoking({ keyId: k.id, userId: u.id })}>
                               {t('admin.keyRevoke')}
                             </button>
                           </>
@@ -93,13 +93,13 @@ function Users() {
                   <td class="actions">
                     {!fixed && (
                       <>
-                        <button type="button" class="small" disabled={busy} onClick={(e) => once(() => app.act('SetRole', { userId: u.id, role: u.role === 'admin' ? 'user' : 'admin' }, ROLES), e)}>
+                        <button type="button" class="btn btn-sm" disabled={busy} onClick={(e) => once(() => app.act('SetRole', { userId: u.id, role: u.role === 'admin' ? 'user' : 'admin' }, ROLES), e)}>
                           {u.role === 'admin' ? t('admin.makeUser') : t('admin.makeAdmin')}
                         </button>
-                        <button type="button" class="small" disabled={busy} onClick={(e) => once(() => app.act('SetVerifier', { userId: u.id, verifier: !u.verifier }, ROLES), e)}>
+                        <button type="button" class="btn btn-sm" disabled={busy} onClick={(e) => once(() => app.act('SetVerifier', { userId: u.id, verifier: !u.verifier }, ROLES), e)}>
                           {u.verifier ? t('admin.verifierOff') : t('admin.verifierOn')}
                         </button>
-                        <button type="button" class="small danger" onClick={() => setRemoving(u.id)}>
+                        <button type="button" class="btn-sm btn btn-danger" onClick={() => setRemoving(u.id)}>
                           {t('admin.remove')}
                         </button>
                       </>
@@ -134,12 +134,12 @@ function RevokeKeyDialog({ keyId, userId, onClose }: { keyId: string; userId: st
   return (
     <Dialog title={t('admin.keyRevoke')} onClose={onClose}>
       <p>{t('admin.keyRevokeText', { name: app.userName(userId), key: fingerprint(keyId) })}</p>
-      <p class="warn">{t('admin.keyRevokeWarn')}</p>
+      <p class="notice notice-warning warn">{t('admin.keyRevokeWarn')}</p>
       <div class="row end">
-        <button type="button" onClick={onClose} autoFocus>
+        <button class="btn" type="button" onClick={onClose} autoFocus>
           {t('dlg.cancel')}
         </button>
-        <button type="button" class="danger" disabled={busy} onClick={() => void revoke()}>
+        <button type="button" class="btn btn-danger" disabled={busy} onClick={() => void revoke()}>
           {t('admin.keyRevoke')}
         </button>
       </div>
@@ -171,14 +171,14 @@ function RemoveUserDialog({ userId, onClose }: { userId: string; onClose: () => 
       <p>{t('admin.removeConfirm', { name })}</p>
       {open.length > 0 && <p>{t('admin.removeTasks', { tasks: nOpenTasksLoc(open.length) })}</p>}
       <div class="row end wrap">
-        <button type="button" onClick={onClose}>
+        <button class="btn" type="button" onClick={onClose}>
           {t('dlg.cancel')}
         </button>
-        <button type="button" disabled={busy} onClick={() => remove(false)}>
+        <button class="btn" type="button" disabled={busy} onClick={() => remove(false)}>
           {t('admin.removeOnly')}
         </button>
         {open.length > 0 && (
-          <button type="button" class="danger" disabled={busy} onClick={() => remove(true)}>
+          <button type="button" class="btn btn-danger" disabled={busy} onClick={() => remove(true)}>
             {t('admin.removeAlsoTasks')}
           </button>
         )}
@@ -237,16 +237,16 @@ function Enrollments() {
   return (
     <section class="page">
       <h1>{t('admin.enroll')}</h1>
-      <p class="note">{t('admin.enrollCompare')}</p>
+      <p class="notice note">{t('admin.enrollCompare')}</p>
       <p>
-        <button type="button" class="small" disabled={loading} onClick={() => void load()}>
+        <button type="button" class="btn btn-sm" disabled={loading} onClick={() => void load()}>
           {t('admin.enrollRefresh')}
         </button>
       </p>
       {list === null ? (
         <p class="muted">{t('gate.loading')}</p>
       ) : list.length === 0 ? (
-        <p class="empty">{t('admin.enrollNone')}</p>
+        <p class="empty compact">{t('admin.enrollNone')}</p>
       ) : (
         <ul class="enroll-list">
           {list.map((e) => (
@@ -303,7 +303,7 @@ function EnrollItem({ e, done, users }: { e: EnrollmentEntry; done: boolean; use
               ))}
             </select>
           </label>
-          <button type="button" class="primary" disabled={busy} onClick={approve}>
+          <button type="button" class="btn btn-primary" disabled={busy} onClick={approve}>
             {t('admin.enrollApprove')}
           </button>
         </div>
@@ -330,7 +330,7 @@ function TagsAdmin() {
     <section class="page">
       <h1>{t('admin.tags')}</h1>
       <div class="table-box">
-        <table>
+        <table class="table">
           <thead>
             <tr>
               <th scope="col">{t('col.tags')}</th>
@@ -355,10 +355,10 @@ function TagsAdmin() {
                       }}
                     >
                       <input type="text" aria-label={t('admin.tagRename')} value={rename.name} maxLength={LIMITS.tagName} onInput={(e) => setRename({ ...rename, name: (e.target as HTMLInputElement).value })} />
-                      <button type="submit" disabled={busy}>
+                      <button class="btn" type="submit" disabled={busy}>
                         {t('task.save')}
                       </button>
-                      <button type="button" class="link" onClick={() => setRename(null)}>
+                      <button type="button" class="btn-link" onClick={() => setRename(null)}>
                         {t('task.cancel')}
                       </button>
                     </form>
@@ -368,13 +368,13 @@ function TagsAdmin() {
                 </td>
                 <td>{counts.get(tg.id) ?? 0}</td>
                 <td class="actions">
-                  <button type="button" class="small" onClick={() => setRename({ id: tg.id, name: tg.name })}>
+                  <button type="button" class="btn btn-sm" onClick={() => setRename({ id: tg.id, name: tg.name })}>
                     {t('admin.tagRename')}
                   </button>
-                  <button type="button" class="small" onClick={() => setMerge(tg.id)}>
+                  <button type="button" class="btn btn-sm" onClick={() => setMerge(tg.id)}>
                     {t('admin.tagMerge')}
                   </button>
-                  <button type="button" class="small danger" onClick={() => setDel(tg)}>
+                  <button type="button" class="btn-sm btn btn-danger" onClick={() => setDel(tg)}>
                     {t('admin.tagDelete')}
                   </button>
                 </td>
@@ -387,10 +387,10 @@ function TagsAdmin() {
         <Dialog title={t('admin.tagDelete')} onClose={() => setDel(null)}>
           <p>{t('admin.tagDeleteConfirm', { name: del.name })}</p>
           <div class="row end">
-            <button type="button" onClick={() => setDel(null)}>
+            <button class="btn" type="button" onClick={() => setDel(null)}>
               {t('dlg.cancel')}
             </button>
-            <button type="button" class="danger" disabled={busy} onClick={(e) => once(async () => (await app.act('DeleteTag', { id: del.id }), setDel(null)), e)}>
+            <button type="button" class="btn btn-danger" disabled={busy} onClick={(e) => once(async () => (await app.act('DeleteTag', { id: del.id }), setDel(null)), e)}>
               {t('admin.tagDelete')}
             </button>
           </div>
@@ -471,7 +471,7 @@ function SettingsAdmin() {
           </div>
         </fieldset>
         <div class="row">
-          <button type="submit" class="primary" disabled={busy}>
+          <button type="submit" class="btn btn-primary" disabled={busy}>
             {t('task.save')}
           </button>
         </div>
@@ -503,13 +503,13 @@ function Checkpoints() {
   return (
     <section class="page">
       <h1>{t('admin.checkpoints')}</h1>
-      <p class="note">{t('admin.cpText')}</p>
+      <p class="notice note">{t('admin.cpText')}</p>
       <ul class="cp-list">
         {stats.map((s) => (
           <li key={s.scope}>
             <strong>{t(`admin.scope.${s.scope}` as Key)}</strong>: {t('admin.cpStats', { files: nFiles(s.opFiles), outside: s.notInCheckpoint })}
             {s.lastCheckpoint && <span class="muted small"> · {fmtDateTime(s.lastCheckpoint)}</span>}{' '}
-            <button type="button" class="small" disabled={busy || s.packable === 0} onClick={() => make(s.scope)}>
+            <button type="button" class="btn btn-sm" disabled={busy || s.packable === 0} onClick={() => make(s.scope)}>
               {t('admin.cpCreate', { scope: t(`admin.scope.${s.scope}` as Key) })}
             </button>
           </li>
@@ -531,14 +531,14 @@ function Trash() {
         {t('admin.trash')} <span class="count">({nTasks(deleted.length)})</span>
       </h1>
       {deleted.length === 0 ? (
-        <p class="empty">{t('admin.trashEmpty')}</p>
+        <p class="empty compact">{t('admin.trashEmpty')}</p>
       ) : (
         <ul class="trash">
           {deleted.map((v) => (
             <li key={v.id}>
               <a href={href(['admin', 'trash'], { task: v.id })}>{v.title}</a>{' '}
               <span class="muted small">{t('admin.deletedBy', { name: app.userName(v.deletedBy), when: v.deletedAt ? fmtRelative(v.deletedAt, app.now) : '' })}</span>{' '}
-              <button type="button" class="small" disabled={busy} onClick={(e) => once(() => app.act('RestoreTask', { id: v.id, from: 'deleted' }), e)}>
+              <button type="button" class="btn btn-sm" disabled={busy} onClick={(e) => once(() => app.act('RestoreTask', { id: v.id, from: 'deleted' }), e)}>
                 {t('act.RestoreTask')}
               </button>
             </li>
