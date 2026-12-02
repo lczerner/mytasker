@@ -13,7 +13,7 @@
 2. The fonts are a runtime asset (approved by the owner on 2026-12-02): IBM Plex Sans 400, 500, 600 and JetBrains Mono 500, 700, under the SIL Open Font License 1.1. The build inlines them as `data:` URLs. The CSP already permits `font-src data:`. `THIRD-PARTY-NOTICES.md` and the SBOMs list both fonts. The build check permits exactly the 2 URLs in the unchanged license text.
 3. The UI uses the class names of the design system (the class map `adopting.md` of the design system): `appbar`, `sidenav`, `infobar`, `btn`, `chip`, `tag`, `task`, `column`, `drawer`, `dialog`, `popover`, `notice` and the others. `src/ui/styles.css` has only what the design system does not have, and uses only tokens.
 4. Icons are inline SVG elements from the data of the package (`src/ui/Icon.tsx`), with no `innerHTML`: the CSP has Trusted Types. The emoji of the old UI (bell, alarm clock, comment, paperclip, waste basket) are gone.
-5. The task drawer starts below the app bar (`useDrawerTop()` in `TaskPanel.tsx`), so that the bell, the user select and the search stay usable while a task is open. In the design system, the drawer starts at the top of the window (open question Q-38).
+5. The task drawer starts below the app bar, so that the bell, the user select and the search stay usable while a task is open. The design system has this rule (Q-38): the app bar is above the drawer, and the drawer starts at `--drawer-top`. This app sets the variable (`useDrawerTop()` in `TaskPanel.tsx`).
 6. The theme is light. A dark theme comes later, when both apps use only tokens (open question Q-40).
 
 ## Consequences

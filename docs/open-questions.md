@@ -8,17 +8,17 @@ The design language of the Czerner Apps (ADR 0017, 2026-12-02). The owner decide
 
 | ID | Question | Proposal |
 |---|---|---|
-| Q-38 | The design system puts the task drawer at the top of the window. It then covers the right part of the app bar (bell, user, language). This app starts the drawer below the app bar, and puts the app bar above the drawer (z-index), so that the notification list is not behind the drawer. Change the design system to this rule? | Yes. Change the Drawer component of the design system and `bundle.css`, then remove the rule from `src/ui/styles.css`. |
 | Q-39 | The Preact components (Icon, the status chip, the dialog and so on) are copies in each app. Move them to `czerner-apps-ui`? The package then needs `preact` as a peer dependency. | Not now. Move them when both apps use the same components and props. |
 | Q-40 | Dark theme: when, and where is the switch? | After the rewrite of both apps. A switch in the settings of each user, stored in the browser of the device, default light. |
-| Q-41 | `bundle.css` has 2 defects in the app bar. A hovered button turns white (`.btn:hover:not(:disabled)` is more specific than `.appbar .btn:hover`), and the notification popover inside the app bar gets the dark button style. `src/ui/styles.css` corrects both. Correct them in the design system and the package? | Yes. Then remove the corrections from `src/ui/styles.css`. |
 | Q-42 | The design system has rules for UI text: sentence case, no em dash, buttons are verbs, empty states explain, no exclamation marks. Apply them now or in a separate pull request? | A separate pull request, so that this change changes only the look. |
-| Q-43 | The fonts are subsets (a "Modified Version" under OFL 1.1). The license files that came with the font packages (Fontsource, from the Google Fonts release) declare no Reserved Font Name, so the subsets can keep the names "IBM Plex Sans" and "JetBrains Mono". The upstream IBM Plex repository can declare the Reserved Font Name "Plex". The agent did not check that repository. Is the current use correct? | Yes, I think so: the files come from the Google Fonts release, and its license applies. The owner checks the upstream text 1 time. If it declares "Plex" for these files too, ship the Fontsource files without changes instead of subsets (about 60 KB more for each app). |
 
 ## 2. Answered
 
 | ID | Question | Answer | Date |
 |---|---|---|---|
+| Q-38 | The design system puts the task drawer at the top of the window, so it covers the right part of the app bar. Change the design system so that the drawer starts below the app bar? | Yes. The design system and `bundle.css` now have it: the app bar is above the drawer, and the drawer starts at `--drawer-top`. This app sets the variable (`useDrawerTop()` in `TaskPanel.tsx`). | 2026-12-02 |
+| Q-41 | `bundle.css` had 2 defects in the app bar: a hovered button turned white, and the notification popover got the dark button style. Fix them in the design system and the package? | Yes. Fixed in the design system and in `czerner-apps-ui`. `src/ui/styles.css` has no correction any more. | 2026-12-02 |
+| Q-43 | The fonts are subsets (a "Modified Version" under OFL 1.1). The license files that came with the font packages declare no Reserved Font Name. Is the use of the names "IBM Plex Sans" and "JetBrains Mono" for the subsets correct? | Yes, it is fine. | 2026-12-02 |
 | Q-35 | How do the apps get the CSS, the tokens and the icons of the design system "Czerner Apps": a copy in each app, or a shared package? | A shared package: the public repository `lczerner/czerner-apps-ui`, linked as `file:../czerner-apps-ui`, commit pinned in `.czerner-apps-ui-ref` (ADR 0017). | 2026-12-02 |
 | Q-36 | The fonts IBM Plex Sans and JetBrains Mono (OFL 1.1) are a new runtime asset. Approved? | Yes. They are in `czerner-apps-ui`, in `THIRD-PARTY-NOTICES.md` and in the SBOMs. | 2026-12-02 |
 | Q-37 | The same design in both apps? | Yes, the same design. Only the app color is different: teal for this app, blue for system-vzdelavani. | 2026-12-02 |

@@ -447,31 +447,6 @@ table.audit tr.no-effect > td {
   margin-bottom: 0;
 }
 
-/* ---- Fixes for bundle.css (open question Q-41, docs/open-questions.md) ----
-   1. bundle.css: `.btn:hover:not(:disabled)` is more specific than `.appbar .btn:hover`, so a
-      button in the app bar turns white on hover. Keep the chrome colors.
-   2. The notification popover is inside the app bar: its buttons must not get the chrome style. */
-.appbar .btn:hover:not(:disabled) {
-  background: var(--chrome-raised);
-  border-color: var(--chrome-muted);
-}
-.appbar .btn-primary:hover:not(:disabled) {
-  background: var(--signal-hover);
-  border-color: var(--signal-hover);
-}
-.appbar .popover .btn {
-  background: transparent;
-  border-color: transparent;
-  color: var(--signal);
-}
-.appbar .popover .btn:hover:not(:disabled) {
-  background: var(--signal-soft);
-  border-color: transparent;
-}
-.appbar .popover :focus-visible {
-  outline-color: var(--signal);
-}
-
 /* ---- Pages without a page header (admin pages) ---- */
 .page > h1 {
   margin-bottom: var(--space-5);
@@ -487,17 +462,6 @@ table.audit tr.no-effect > td {
   flex-direction: row;
   align-items: center;
   gap: var(--space-2);
-}
-
-/* The task drawer starts below the app bar (useDrawerTop in TaskPanel.tsx), so that the app bar stays
-   usable while a task is open. bundle.css puts the drawer at the top of the window (open question
-   Q-38). The app bar is a stacking context: it must be above the drawer, so that its popover (the
-   notification list) is not behind the drawer. */
-.drawer {
-  top: var(--drawer-top, 0);
-}
-.appbar {
-  z-index: 11;
 }
 
 /* A row of fields: the controls line up at the bottom, also when only some fields have a label. */
