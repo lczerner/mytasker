@@ -169,7 +169,7 @@ Když máte v panelu úkolu neuložený text, klávesy **N**, **?** a **Esc** ni
 - Heslo nikomu neříkejte, ani správci.
 - **Zapomenuté heslo nebo ztracený klíč:** heslo nejde obnovit. Soubor s klíčem platí pro všechny aplikace: nový klíč potřebujete ve všech. Na úvodní obrazovce klikněte na **Použít jiný klíč** a pak na **Jsem nový uživatel / mám nový počítač**. Vytvořte nový klíč. Požádejte správce, aby žádost schválil jako nový klíč pro vás a starý klíč odvolal.
 - **Nový počítač místo starého:** zkopírujte soubor s klíčem na nový počítač (do osobní složky). Na úvodní obrazovce klikněte na **Otevřít soubor s klíčem** a vyberte ho. Na starém počítači pak už s tímto klíčem nepracujte.
-- **Další počítač (například notebook vedle stolního počítače):** jeden klíč nepoužívejte na dvou počítačích. Změny z obou počítačů by se mohly srazit a aplikace by pak vaše další změny nepoužila. Na druhém počítači si vytvořte nový klíč a požádejte správce o schválení jako nový klíč pro vás. Nový soubor s klíčem platí v tomto prohlížeči pro všechny aplikace: požádejte o schválení v každé aplikaci, kterou na druhém počítači používáte.
+- **Více počítačů (například notebook vedle stolního počítače):** soubor s klíčem přeneste jako u nového počítače (předchozí bod). Se stejným klíčem ale nepracujte na dvou počítačích současně. Změny z obou počítačů by se mohly srazit a aplikace by pak vaše pozdější změny nepoužila. Když přejdete na jiný počítač, nejdřív počkejte, až OneDrive přenese změny z předchozího počítače. Pokud potřebujete pracovat na více počítačích současně, dejte vědět autorovi aplikace.
 - **Podezření na zneužití klíče:** ihned informujte správce. Správce klíč odvolá.
 
 ## 13. Časté potíže
