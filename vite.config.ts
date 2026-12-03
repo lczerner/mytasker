@@ -4,6 +4,7 @@ import { defineConfig, type Plugin } from 'vite';
 import preact from '@preact/preset-vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { gitCommit } from './scripts/commit.mjs';
 import { CSP_PLACEHOLDER, cspFor } from './scripts/csp.mjs';
 
@@ -35,8 +36,26 @@ function csp(): Plugin {
   };
 }
 
+// The favicon: the mark tile of the design system (AppMark), drawn by scripts/favicon.mjs.
+// The images are data: URLs in the file, so the browser makes no request (CSP img-src data:).
+const FAVICON_SIZES = [16, 32, 180];
+
+function favicon(): Plugin {
+  return {
+    name: 'inject-favicon',
+    transformIndexHtml(html) {
+      const links = FAVICON_SIZES.map((size) => {
+        const data = readFileSync(resolve('src/ui/favicon', `favicon-${size}.png`)).toString('base64');
+        const rel = size === 180 ? 'apple-touch-icon' : 'icon';
+        return `<link rel="${rel}" type="image/png" sizes="${size}x${size}" href="data:image/png;base64,${data}" />`;
+      });
+      return html.replace('</title>', `</title>\n    ${links.join('\n    ')}`);
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [preact({ prerender: { enabled: false } }), viteSingleFile({ removeViteModuleLoader: true }), csp()],
+  plugins: [preact({ prerender: { enabled: false } }), viteSingleFile({ removeViteModuleLoader: true }), csp(), favicon()],
   define: { __APP_VERSION__: JSON.stringify(pkg.version), __APP_COMMIT__: JSON.stringify(gitCommit()) },
   build: { target: 'es2022', assetsInlineLimit: 100_000_000, cssCodeSplit: false, modulePreload: false, outDir: 'dist', emptyOutDir: true },
 });
