@@ -214,6 +214,6 @@ The UI is in Czech (the default) and English. The button **English** (**Česky**
 | Unit | canonical JSON vectors, signatures, chains, HLC, `authorize` (each role × each op), the full status matrix, postpone clears `due`, revocation cutoff, revert with later changes, subtask order, tag merge, attachment dedup and purge, search, notifications with an injected time |
 | Property | The same ops in any order or partition give the same state (fast-check). |
 | Simulation | Many simulated users write into a temporary folder with delays and partial visibility. The test checks convergence and the rejection of: a changed file, a missing file in a chain, a fork, a conflict copy, an op of a revoked key, a non-verifier that verifies, a user that deletes the task of another user. |
-| Build check | 1 HTML file, no external URLs (exact host compare), the CSP (parsed: hashes of the inline script and style, no `'unsafe-inline'`, `'none'` for network and forms, Trusted Types), it loads over `file://` in Chromium. Unit test of the check: `test/unit/csp.test.ts`. |
+| Build check | 1 HTML file, no external URLs (exact host compare), the CSP (parsed: hashes of the inline script and style, no `'unsafe-inline'`, `'none'` for network and forms, Trusted Types), the favicon (no `<link href>` other than a `data:` URL), it loads over `file://` in Chromium. Unit test of the check: `test/unit/csp.test.ts`. |
 | E2E | Main flows in Chromium with a demo build that uses the memory storage. |
 | Performance | 5 000 tasks, about 100 000 ops: cold start and refresh time. |

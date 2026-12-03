@@ -11,7 +11,8 @@
 //     'unsafe-eval'), and each hash agrees with the content. Trusted Types are required.
 //  4. Chromium opens it over file:// with no errors, and the page makes no request
 //     except the file itself
-//  5. THIRD-PARTY-NOTICES.md has a section "## <name> <version>" for each runtime dependency
+//  5. the favicon is present, and its <link href> is a data: URL (no other <link href>)
+//  6. THIRD-PARTY-NOTICES.md has a section "## <name> <version>" for each runtime dependency
 //     (installed version), and the app contains the notices (license dialog)
 //
 // CHROMIUM=/path/to/chromium overrides the browser. SKIP_BROWSER=1 skips step 4 (other values do not).
@@ -31,7 +32,9 @@ const html = readFileSync(resolve(dist, 'index.html'), 'utf8');
 const bad = urlErrors(html);
 if (bad.length) fail(`external URLs found: ${bad.slice(0, 10).join(', ')}`);
 if (/<script[^>]+src=/i.test(html)) fail('external <script src> found');
-if (/<link[^>]+href=/i.test(html)) fail('external <link href> found');
+// The only permitted <link href> is a data: URL (the favicon).
+if (/<link[^>]+href=(?!"data:)/i.test(html)) fail('external <link href> found');
+if (!/<link rel="icon" type="image\/png" sizes="32x32" href="data:image\/png;base64,/.test(html)) fail('favicon missing');
 const errors = cspErrors(html);
 if (errors.length) fail(`CSP: ${errors.join(' | ')}`);
 const csp = /<meta http-equiv="Content-Security-Policy" content="([^"]+)"/.exec(html);

@@ -26,7 +26,7 @@ export CZERNER_APPS_UI_DIR
 
 .PHONY: help install typecheck test simulate build e2e perf check release sbom \
         oplog-core-ref oplog-core-check oplog-core-link \
-        czerner-apps-ui-ref czerner-apps-ui-check czerner-apps-ui-link check-sbom test-folder demo outdated audit clean
+        czerner-apps-ui-ref czerner-apps-ui-check czerner-apps-ui-link check-sbom test-folder demo favicon outdated audit clean
 
 help: ## Show this help
 	@awk 'BEGIN {FS = ":.*## "; printf "Usage: make <target> [VAR=value]\n\nTargets:\n"} \
@@ -97,6 +97,9 @@ test-folder: ## Make a local test "shared folder" in TEST_DIR with a test packag
 
 demo: build ## Build and print the URL of the demo mode (synthetic data)
 	@echo "Open file://$(CURDIR)/dist/index.html?demo"
+
+favicon: ## Draw the favicon images (src/ui/favicon/*.png) from the app mark of czerner-apps-ui
+	npm run favicon
 
 outdated: ## List npm dependencies with newer versions
 	-npm outdated

@@ -391,6 +391,7 @@ function Shell(props: ShellProps) {
       <AccessNotice />
       <header class="appbar top">
         <a class="appbar-brand brand" href="#/all">
+          {/* The app mark. scripts/favicon.mjs has the same letters: run `make favicon` after a change. */}
           <span class="mark" aria-hidden="true">úk</span>
           {t('appName')}
         </a>

@@ -58,3 +58,40 @@ describe('layout', () => {
         await page.close();
       }, 120_000);
 });
+
+describe('favicon', () => {
+  it('is the mark tile: 3 PNG images as data: URLs, each with its declared size', async () => {
+    const page = await browser.newPage();
+    await page.goto(`file://${DIST}`);
+    await page.waitForSelector('.gate h1');
+    const icons = await page.$$eval('link[rel="icon"], link[rel="apple-touch-icon"]', (links) =>
+      Promise.all(
+        (links as HTMLLinkElement[]).map(async (l) => {
+          const img = new Image();
+          img.src = l.href;
+          await img.decode();
+          return { rel: l.rel, sizes: l.getAttribute('sizes'), data: l.href.startsWith('data:image/png;base64,'), size: `${img.naturalWidth}x${img.naturalHeight}` };
+        }),
+      ),
+    );
+    expect(icons).toEqual([
+      { rel: 'icon', sizes: '16x16', data: true, size: '16x16' },
+      { rel: 'icon', sizes: '32x32', data: true, size: '32x32' },
+      { rel: 'apple-touch-icon', sizes: '180x180', data: true, size: '180x180' },
+    ]);
+    // The tile has the chrome color, and the block has the bright signal color (teal, #4cc4c2).
+    const px = await page.evaluate(async (href) => {
+      const img = new Image();
+      img.src = href!;
+      await img.decode();
+      const c = document.createElement('canvas');
+      c.width = c.height = 180;
+      const g = c.getContext('2d')!;
+      g.drawImage(img, 0, 0);
+      const at = (x: number, y: number) => Array.from(g.getImageData(x, y, 1, 1).data.slice(0, 3));
+      return { tile: at(20, 160), block: at(143, 90) };
+    }, await page.getAttribute('link[rel="apple-touch-icon"]', 'href'));
+    expect(px).toEqual({ tile: [0x1b, 0x1c, 0x1d], block: [0x4c, 0xc4, 0xc2] });
+    await page.close();
+  });
+});
