@@ -21,14 +21,18 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gitCommit } from './commit.mjs';
 import { zip } from './zip.mjs';
+import { PACKAGES } from './linked-ref.mjs';
 
-// A release uses only ../oplog-core, the folder of package.json: npm sbom refuses a link to a
-// different folder (OPLOG_CORE_DIR). Stop here, before the build, and not later in sbom.mjs.
+// A release uses only ../oplog-core and ../czerner-apps-ui, the folders of package.json: npm sbom
+// refuses a link to a different folder (OPLOG_CORE_DIR, CZERNER_APPS_UI_DIR). Stop here, before the
+// build, and not later in sbom.mjs.
 const real = (p) => (existsSync(p) ? realpathSync(p) : null);
-const linked = real('node_modules/oplog-core');
-if (linked === null || linked !== real('../oplog-core') || real(process.env.OPLOG_CORE_DIR || '../oplog-core') !== linked) {
-  console.error('release: a release uses only ../oplog-core. Run unset OPLOG_CORE_DIR, then make oplog-core-link.');
-  process.exit(1);
+for (const [name, p] of Object.entries(PACKAGES)) {
+  const linked = real(`node_modules/${name}`);
+  if (linked === null || linked !== real(`../${name}`) || real(process.env[p.env] || `../${name}`) !== linked) {
+    console.error(`release: a release uses only ../${name}. Run unset ${p.env}, then make ${name}-link.`);
+    process.exit(1);
+  }
 }
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -54,8 +58,9 @@ if (test && process.env.RELEASE_UNTAGGED !== '1') {
   process.exit(1);
 }
 if (test) console.warn(`release: RELEASE_UNTAGGED=1: a TEST package, NOT A RELEASE:\n  - ${problems.join('\n  - ')}`);
-// The release and its SBOM must use exactly the pinned oplog-core code (.oplog-core-ref).
-execSync('node scripts/oplog-core-ref.mjs check', { stdio: 'inherit' });
+// The release and its SBOM must use exactly the pinned code of the linked packages
+// (.oplog-core-ref, .czerner-apps-ui-ref).
+for (const name of Object.keys(PACKAGES)) execSync(`node scripts/linked-ref.mjs ${name} check`, { stdio: 'inherit' });
 execSync('npm run build', { stdio: 'inherit' });
 // The SBOMs of this release (release/sbom/), with their checks (runtime packages and notices).
 execSync('node scripts/sbom.mjs cyclonedx', { stdio: 'inherit' });

@@ -10,6 +10,15 @@ No open questions.
 
 | ID | Question | Answer | Date |
 |---|---|---|---|
+| Q-39 | The Preact components (Icon, the status chip, the dialog and so on) are copies in each app. Move them to `czerner-apps-ui`? | Not yet. The components stay in each app. The same answer applies to system-vzdelavani (its Q-DS9). | 2026-12-02 |
+| Q-40 | Dark theme: when, and where is the switch? | No dark theme yet. The same answer applies to system-vzdelavani (its Q-DS8). | 2026-12-02 |
+| Q-42 | The design system has rules for UI text: sentence case, no em dash, buttons are verbs, empty states explain, no exclamation marks. Apply them now or in a separate pull request? | In the same pull request as the redesign. The same answer applies to system-vzdelavani (its Q-DS7). | 2026-12-02 |
+| Q-38 | The design system puts the task drawer at the top of the window, so it covers the right part of the app bar. Change the design system so that the drawer starts below the app bar? | Yes. The design system and `bundle.css` now have it: the app bar is above the drawer, and the drawer starts at `--drawer-top`. This app sets the variable (`useDrawerTop()` in `TaskPanel.tsx`). | 2026-12-02 |
+| Q-41 | `bundle.css` had 2 defects in the app bar: a hovered button turned white, and the notification popover got the dark button style. Fix them in the design system and the package? | Yes. Fixed in the design system and in `czerner-apps-ui`. `src/ui/styles.css` has no correction any more. | 2026-12-02 |
+| Q-43 | The fonts are subsets (a "Modified Version" under OFL 1.1). The license files that came with the font packages declare no Reserved Font Name. Is the use of the names "IBM Plex Sans" and "JetBrains Mono" for the subsets correct? | Yes, it is fine. | 2026-12-02 |
+| Q-35 | How do the apps get the CSS, the tokens and the icons of the design system "Czerner Apps": a copy in each app, or a shared package? | A shared package: the public repository `lczerner/czerner-apps-ui`, linked as `file:../czerner-apps-ui`, commit pinned in `.czerner-apps-ui-ref` (ADR 0017). | 2026-12-02 |
+| Q-36 | The fonts IBM Plex Sans and JetBrains Mono (OFL 1.1) are a new runtime asset. Approved? | Yes. They are in `czerner-apps-ui`, in `THIRD-PARTY-NOTICES.md` and in the SBOMs. | 2026-12-02 |
+| Q-37 | The same design in both apps? | Yes, the same design. Only the app color is different: teal for this app, blue for system-vzdelavani. | 2026-12-02 |
 | A-1 | Reuse the core of an earlier app of the owner? | Yes. New shared repository `lczerner/oplog-core`, git dependency pinned to a commit. The earlier app migrates later. | 2026-11-19 |
 | A-2 | Signature algorithm? | Ed25519. | 2026-11-19 |
 | A-3 | The file `functions` with the first requirements? | Move to `docs/requirements-original.md`. | 2026-11-19 |

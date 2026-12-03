@@ -113,8 +113,6 @@ export const href = (path: (string | number)[], query: Record<string, string | u
   return '#/' + path.map((x) => encodeURIComponent(String(x))).join('/') + (q ? `?${q}` : '');
 };
 
-export const STATUS_ICON: Record<Status, string> = { new: '○', assigned: '◐', postponed: '⏸', done: '✓', verified: '✔✔', deleted: '✕' };
-
 export const Ctx = createContext<AppCtx>(null as unknown as AppCtx);
 export const useApp = () => useContext(Ctx);
 

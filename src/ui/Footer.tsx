@@ -18,23 +18,20 @@ export function Footer({ helpHref }: { helpHref?: string }) {
   // The dialogs are outside the footer: inside, they would inherit the small font of the bar.
   return (
     <>
-      <footer class="footer">
-        <span>
-          {t('appName')} {VERSION} <span class="muted">({COMMIT})</span>
-        </span>
-        <span aria-hidden="true" class="footer-opt">
-          ·
-        </span>
-        <span class="footer-opt">{t('footer.author')}</span>
-        <span aria-hidden="true">·</span>
-        <button type="button" class="link" onClick={() => setOpen(true)}>
+      <footer class="infobar footer">
+        {/* The spaces between the parts keep the text readable (copy, screen readers). The bar draws its own separators. */}
+        <span class="opt footer-opt">{t('appName')}</span>{' '}
+        <span class="version">
+          {VERSION} ({COMMIT})
+        </span>{' '}
+        <span class="opt footer-opt">{t('footer.author')}</span>{' '}
+        <button type="button" class="btn-link" onClick={() => setOpen(true)}>
           {t('footer.license')}
         </button>
-        <span aria-hidden="true">·</span>
         {helpHref ? (
           <a href={helpHref}>{t('help.user')}</a>
         ) : (
-          <button type="button" class="link" onClick={() => setHelp(true)}>
+          <button type="button" class="btn-link" onClick={() => setHelp(true)}>
             {t('help.user')}
           </button>
         )}
@@ -42,11 +39,11 @@ export function Footer({ helpHref }: { helpHref?: string }) {
       {help && <HelpDialog onClose={() => setHelp(false)} />}
       {open && (
         <Dialog title={t('footer.licenseTitle')} onClose={() => setOpen(false)} wide>
-          <pre class="license">{LICENSE}</pre>
+          <pre class="raw license">{LICENSE}</pre>
           <h3>{t('footer.notices')}</h3>
-          <pre class="license">{NOTICES}</pre>
+          <pre class="raw license">{NOTICES}</pre>
           <div class="row end">
-            <button type="button" class="primary" autoFocus onClick={() => setOpen(false)}>
+            <button type="button" class="btn btn-primary" autoFocus onClick={() => setOpen(false)}>
               {t('task.close')}
             </button>
           </div>

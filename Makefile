@@ -10,22 +10,28 @@ TEST_DIR ?= $(HOME)/mytasker-test
 CHROMIUM ?= /usr/bin/chromium
 export CHROMIUM
 SBOM_FORMAT ?= cyclonedx
-# The oplog-core repository, relative to this folder. package.json and the CI use ../oplog-core.
-# Use another folder (for example a git worktree of oplog-core) for local work only, and run
-# "make oplog-core-link" with the same value (scripts/oplog-core-ref.mjs).
+# The linked repositories, relative to this folder. package.json and the CI use ../oplog-core and
+# ../czerner-apps-ui. Use another folder (for example a git worktree) for local work only, and run
+# "make oplog-core-link" or "make czerner-apps-ui-link" with the same value (scripts/linked-ref.mjs).
 OPLOG_CORE_DIR ?= ../oplog-core
 ifeq ($(strip $(OPLOG_CORE_DIR)),)
 OPLOG_CORE_DIR := ../oplog-core
 endif
 export OPLOG_CORE_DIR
+CZERNER_APPS_UI_DIR ?= ../czerner-apps-ui
+ifeq ($(strip $(CZERNER_APPS_UI_DIR)),)
+CZERNER_APPS_UI_DIR := ../czerner-apps-ui
+endif
+export CZERNER_APPS_UI_DIR
 
 .PHONY: help install typecheck test simulate build e2e perf check release sbom \
-        oplog-core-ref oplog-core-check oplog-core-link check-sbom test-folder demo outdated audit clean
+        oplog-core-ref oplog-core-check oplog-core-link \
+        czerner-apps-ui-ref czerner-apps-ui-check czerner-apps-ui-link check-sbom test-folder demo outdated audit clean
 
 help: ## Show this help
 	@awk 'BEGIN {FS = ":.*## "; printf "Usage: make <target> [VAR=value]\n\nTargets:\n"} \
-		/^[a-zA-Z0-9_-]+:.*## / {printf "  \033[36m%-17s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
-	@printf "\nVariables:\n  TEST_DIR=%s\n  CHROMIUM=%s\n  SBOM_FORMAT=%s\n  OPLOG_CORE_DIR=%s\n" "$(TEST_DIR)" "$(CHROMIUM)" "$(SBOM_FORMAT)" "$(OPLOG_CORE_DIR)"
+		/^[a-zA-Z0-9_-]+:.*## / {printf "  \033[36m%-22s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
+	@printf "\nVariables:\n  TEST_DIR=%s\n  CHROMIUM=%s\n  SBOM_FORMAT=%s\n  OPLOG_CORE_DIR=%s\n  CZERNER_APPS_UI_DIR=%s\n" "$(TEST_DIR)" "$(CHROMIUM)" "$(SBOM_FORMAT)" "$(OPLOG_CORE_DIR)" "$(CZERNER_APPS_UI_DIR)"
 
 install: ## Install the npm dependencies (npm ci)
 	npm ci
@@ -48,11 +54,11 @@ e2e: ## Build and run the browser tests (Chromium, see CHROMIUM)
 perf: ## Measure cold start and refresh time
 	npm run perf
 
-check: oplog-core-check typecheck test build check-sbom ## Run the checks before each commit (add "make e2e" for UI changes)
+check: oplog-core-check czerner-apps-ui-check typecheck test build check-sbom ## Run the checks before each commit (add "make e2e" for UI changes)
 
-# npm sbom accepts only the folder of package.json (../oplog-core). If node_modules/oplog-core
-# links to a different folder (OPLOG_CORE_DIR), "make check" skips the SBOM checks with a
-# warning. The CI always runs them.
+# npm sbom accepts only the folders of package.json (../oplog-core, ../czerner-apps-ui). If a link
+# in node_modules points to a different folder (OPLOG_CORE_DIR, CZERNER_APPS_UI_DIR), "make check"
+# skips the SBOM checks with a warning. The CI always runs them.
 check-sbom:
 	node scripts/sbom.mjs $(SBOM_FORMAT) --skip-other-oplog-core
 
@@ -65,13 +71,22 @@ sbom: ## Write the SBOMs to release/sbom/ (runtime + build, SBOM_FORMAT=cycloned
 	node scripts/sbom.mjs $(SBOM_FORMAT)
 
 oplog-core-ref: ## Pin the HEAD of OPLOG_CORE_DIR in .oplog-core-ref (the commit that the CI uses)
-	node scripts/oplog-core-ref.mjs update
+	node scripts/linked-ref.mjs oplog-core update
 
 oplog-core-check: ## Check that OPLOG_CORE_DIR is clean, at the commit of .oplog-core-ref and linked in node_modules
-	node scripts/oplog-core-ref.mjs check
+	node scripts/linked-ref.mjs oplog-core check
 
 oplog-core-link: ## Link node_modules/oplog-core to OPLOG_CORE_DIR (again after npm ci)
-	node scripts/oplog-core-ref.mjs link
+	node scripts/linked-ref.mjs oplog-core link
+
+czerner-apps-ui-ref: ## Pin the HEAD of CZERNER_APPS_UI_DIR in .czerner-apps-ui-ref (the commit that the CI uses)
+	node scripts/linked-ref.mjs czerner-apps-ui update
+
+czerner-apps-ui-check: ## Check that CZERNER_APPS_UI_DIR is clean, at the commit of .czerner-apps-ui-ref and linked in node_modules
+	node scripts/linked-ref.mjs czerner-apps-ui check
+
+czerner-apps-ui-link: ## Link node_modules/czerner-apps-ui to CZERNER_APPS_UI_DIR (again after npm ci)
+	node scripts/linked-ref.mjs czerner-apps-ui link
 
 # The test folder uses a test package (RELEASE_UNTAGGED=1): the tree can be dirty or untagged.
 test-folder: ## Make a local test "shared folder" in TEST_DIR with a test package of the current tree (not a release)

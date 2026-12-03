@@ -9,6 +9,7 @@ import { comparePos, keyBetween, planMove } from '../domain/fractional';
 import { TRANSITIONS, STATUS_OPS, type StatusOp } from '../domain/status';
 import { isBlockedFileName, downloadName, extensionOf, normalizeTagName } from '../domain/text';
 import type { TaskView } from '../domain/view';
+import { Icon } from './Icon';
 import { ChangeDetail, changeLabel, entityLabel, fieldText, RevertDialog, tasksOf, valueText, visibleWrites } from './audit';
 import { focusTask, href, useApp } from './ctx';
 import { DoneDialog, DeleteDialog, ResumeDialog, ReturnDialog } from './dialogs';
@@ -25,24 +26,33 @@ export function TaskPanel({ id }: { id: string }) {
   };
   const ref = useRef<HTMLElement>(null);
   useEffect(() => ref.current?.focus(), [id]);
+  useDrawerTop();
   if (!v) {
     return (
       <aside class="drawer" tabIndex={-1} ref={ref} aria-label={t('task.notFound')}>
-        <button type="button" class="drawer-x" onClick={close} aria-label={t('task.close')}>
-          ×
-        </button>
-        <p>{t('task.notFound')}</p>
+        <div class="drawer-head">
+          <div class="drawer-title">
+            <h2>{t('task.notFound')}</h2>
+            <button type="button" class="btn btn-ghost btn-icon drawer-x" onClick={close} aria-label={t('task.close')}>
+              <Icon name="x" />
+            </button>
+          </div>
+        </div>
       </aside>
     );
   }
   const ro = v.status === 'verified' || v.status === 'deleted';
   return (
     <aside class="drawer" tabIndex={-1} ref={ref} aria-labelledby="task-title">
-      <button type="button" class="drawer-x" onClick={close} aria-label={t('task.close')}>
-        ×
-      </button>
-      <Header v={v} ro={ro} />
-      {v.status === 'verified' && <p class="note">{t('task.readonly')}</p>}
+      <Header v={v} ro={ro} onClose={close} />
+      {v.status === 'verified' && (
+        <div class="drawer-sec">
+          <div class="notice note">
+            <Icon name="lock" />
+            <div>{t('task.readonly')}</div>
+          </div>
+        </div>
+      )}
       <Description v={v} ro={ro} />
       <Subtasks v={v} ro={ro} />
       <Files v={v} ro={ro} />
@@ -53,9 +63,38 @@ export function TaskPanel({ id }: { id: string }) {
   );
 }
 
+/**
+ * The drawer starts below the app bar, so that the bell, the user and the search stay usable while
+ * a task is open. The app bar is sticky (below 900 px static), so its bottom edge moves when the
+ * page scrolls or a banner above it appears: the CSS variable --drawer-top follows it.
+ */
+function useDrawerTop() {
+  useEffect(() => {
+    const root = document.documentElement;
+    const set = () => {
+      const bar = document.querySelector('.appbar');
+      root.style.setProperty('--drawer-top', `${Math.max(0, Math.round(bar?.getBoundingClientRect().bottom ?? 0))}px`);
+    };
+    set();
+    window.addEventListener('scroll', set, { passive: true });
+    window.addEventListener('resize', set);
+    // A banner above the app bar can appear or go while the task is open (access notice, trust
+    // root, start banner). It changes the height of the page and the position of the app bar.
+    const ro = new ResizeObserver(set);
+    ro.observe(document.body);
+    const bar = document.querySelector('.appbar');
+    if (bar) ro.observe(bar);
+    return () => {
+      window.removeEventListener('scroll', set);
+      window.removeEventListener('resize', set);
+      ro.disconnect();
+    };
+  }, []);
+}
+
 // ---- Header ---------------------------------------------------------------------------------
 
-function Header({ v, ro }: { v: TaskView; ro: boolean }) {
+function Header({ v, ro, onClose }: { v: TaskView; ro: boolean; onClose: () => void }) {
   const app = useApp();
   const [edit, setEdit] = useState(false);
   const [title, setTitle] = useState(v.title);
@@ -80,37 +119,43 @@ function Header({ v, ro }: { v: TaskView; ro: boolean }) {
       if (r !== 'rejected') setEdit(false);
     });
   return (
-    <header class="task-head">
-      {edit ? (
-        <form
-          class="row"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void save();
-          }}
-        >
-          <input type="text" class="title-input" aria-label={t('task.title')} data-orig={v.title} value={title} maxLength={LIMITS.title} required onInput={(e) => setTitle((e.target as HTMLInputElement).value)} />
-          <button type="submit" disabled={busy}>
-            {t('task.save')}
-          </button>
-          <button type="button" class="link" onClick={() => (setTitle(v.title), setEdit(false))}>
-            {t('task.cancel')}
-          </button>
-        </form>
-      ) : (
-        <h2 id="task-title" class="task-title">
-          {v.title}
-          {!ro && (
-            <button type="button" class="link small" onClick={() => setEdit(true)}>
-              {t('task.edit')}
+    <header class="drawer-head task-head">
+      <div class="drawer-title">
+        {edit ? (
+          <form
+            class="row title-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void save();
+            }}
+          >
+            <input type="text" class="title-input" aria-label={t('task.title')} data-orig={v.title} value={title} maxLength={LIMITS.title} required onInput={(e) => setTitle((e.target as HTMLInputElement).value)} />
+            <button class="btn" type="submit" disabled={busy}>
+              {t('task.save')}
             </button>
-          )}
-        </h2>
-      )}
-      <div class="row wrap">
+            <button type="button" class="btn-link" onClick={() => (setTitle(v.title), setEdit(false))}>
+              {t('task.cancel')}
+            </button>
+          </form>
+        ) : (
+          <h2 id="task-title" class="task-title">
+            {v.title}
+            {!ro && (
+              <button type="button" class="btn-link small" onClick={() => setEdit(true)}>
+                {t('task.edit')}
+              </button>
+            )}
+          </h2>
+        )}
+        <button type="button" class="btn btn-ghost btn-icon drawer-x" onClick={onClose} aria-label={t('task.close')}>
+          <Icon name="x" />
+        </button>
+      </div>
+      <div class="row">
         <StatusBadge status={v.status} />
+        <span class="spacer" />
         {ops.map((op) => (
-          <button key={op} type="button" class={op === 'DeleteTask' ? 'danger' : op === 'CompleteTask' || op === 'VerifyTask' ? 'primary' : ''} disabled={busy} onClick={(e) => run(op, e)}>
+          <button key={op} type="button" class={op === 'DeleteTask' ? 'btn btn-danger' : op === 'CompleteTask' || op === 'VerifyTask' ? 'btn btn-primary' : 'btn'} disabled={busy} onClick={(e) => run(op, e)}>
             {t(`act.${op}` as Key)}
           </button>
         ))}
@@ -151,7 +196,7 @@ function DueEditor({ v, ro }: { v: TaskView; ro: boolean }) {
       <p class="row">
         <span class="label">{t('task.due')}:</span> <DueLabel due={v.due} status={v.status} />
         {!ro && (
-          <button type="button" class="link small" onClick={() => setEdit(true)}>
+          <button type="button" class="btn-link small" onClick={() => setEdit(true)}>
             {t('task.edit')}
           </button>
         )}
@@ -177,15 +222,15 @@ function DueEditor({ v, ro }: { v: TaskView; ro: boolean }) {
       <label>
         {t('task.dueTime')} <input type="time" value={time} onInput={(e) => setTime((e.target as HTMLInputElement).value)} />
       </label>
-      <button type="submit" disabled={busy}>
+      <button class="btn" type="submit" disabled={busy}>
         {t('task.save')}
       </button>
       {v.due && (
-        <button type="button" disabled={busy} onClick={() => save(true)}>
+        <button class="btn" type="button" disabled={busy} onClick={() => save(true)}>
           {t('task.dueClear')}
         </button>
       )}
-      <button type="button" class="link" onClick={() => setEdit(false)}>
+      <button type="button" class="btn-link" onClick={() => setEdit(false)}>
         {t('task.cancel')}
       </button>
     </form>
@@ -203,11 +248,11 @@ function Description({ v, ro }: { v: TaskView; ro: boolean }) {
     if (!edit) setText(v.description);
   }, [v.description, edit]);
   return (
-    <section class="sec" aria-labelledby="sec-desc">
+    <section class="drawer-sec sec" aria-labelledby="sec-desc">
       <h3 id="sec-desc">
         {t('task.description')}
         {!ro && !edit && (
-          <button type="button" class="link small" onClick={() => setEdit(true)}>
+          <button type="button" class="btn-link small" onClick={() => setEdit(true)}>
             {t('task.edit')}
           </button>
         )}
@@ -224,10 +269,10 @@ function Description({ v, ro }: { v: TaskView; ro: boolean }) {
         >
           <textarea rows={6} aria-label={t('task.description')} data-orig={v.description} value={text} maxLength={LIMITS.description} onInput={(e) => setText((e.target as HTMLTextAreaElement).value)} />
           <div class="row">
-            <button type="submit" disabled={busy}>
+            <button class="btn" type="submit" disabled={busy}>
               {t('task.save')}
             </button>
-            <button type="button" class="link" onClick={() => (setText(v.description), setEdit(false))}>
+            <button type="button" class="btn-link" onClick={() => (setText(v.description), setEdit(false))}>
               {t('task.cancel')}
             </button>
           </div>
@@ -266,11 +311,11 @@ function Subtasks({ v, ro }: { v: TaskView; ro: boolean }) {
     });
   };
   return (
-    <section class="sec" aria-labelledby="sec-sub">
+    <section class="drawer-sec sec" aria-labelledby="sec-sub">
       <h3 id="sec-sub">
         {t('task.subtasks')} {v.subtasks.length > 0 && <span class="count">{v.subtasksDone}/{v.subtasks.length}</span>}
       </h3>
-      <ul class="subtasks">
+      <ul class="list subtasks">
         {v.subtasks.map((s, i) => (
           <li key={s.id}>
             <label class="check">
@@ -300,24 +345,24 @@ function Subtasks({ v, ro }: { v: TaskView; ro: boolean }) {
                 }}
               >
                 <input type="text" aria-label={t('task.subtaskEdit')} data-orig={String(s.text)} value={editText} maxLength={LIMITS.subtask} onInput={(e) => setEditText((e.target as HTMLInputElement).value)} />
-                <button type="submit" disabled={busy}>
+                <button class="btn" type="submit" disabled={busy}>
                   {t('task.save')}
                 </button>
               </form>
             )}
             {!ro && editing !== s.id && (
               <span class="row-actions">
-                <button type="button" class="icon" disabled={busy || i === 0} onClick={(e) => move(s.id, i - 1, e)} aria-label={t('task.subtaskUp')} title={t('task.subtaskUp')}>
-                  ↑
+                <button type="button" class="btn btn-ghost btn-icon btn-sm" disabled={busy || i === 0} onClick={(e) => move(s.id, i - 1, e)} aria-label={t('task.subtaskUp')} title={t('task.subtaskUp')}>
+                  <Icon name="arrow-up" />
                 </button>
-                <button type="button" class="icon" disabled={busy || i === v.subtasks.length - 1} onClick={(e) => move(s.id, i + 1, e)} aria-label={t('task.subtaskDown')} title={t('task.subtaskDown')}>
-                  ↓
+                <button type="button" class="btn btn-ghost btn-icon btn-sm" disabled={busy || i === v.subtasks.length - 1} onClick={(e) => move(s.id, i + 1, e)} aria-label={t('task.subtaskDown')} title={t('task.subtaskDown')}>
+                  <Icon name="arrow-down" />
                 </button>
-                <button type="button" class="icon" onClick={() => (setEditing(s.id), setEditText(String(s.text)))} aria-label={t('task.subtaskEdit')} title={t('task.subtaskEdit')}>
-                  ✎
+                <button type="button" class="btn btn-ghost btn-icon btn-sm" onClick={() => (setEditing(s.id), setEditText(String(s.text)))} aria-label={t('task.subtaskEdit')} title={t('task.subtaskEdit')}>
+                  <Icon name="edit" />
                 </button>
-                <button type="button" class="icon" disabled={busy} onClick={(e) => once(() => app.act('RemoveSubtask', { id: s.id }), e)} aria-label={t('task.subtaskRemove')} title={t('task.subtaskRemove')}>
-                  🗑
+                <button type="button" class="btn btn-ghost btn-icon btn-sm" disabled={busy} onClick={(e) => once(() => app.act('RemoveSubtask', { id: s.id }), e)} aria-label={t('task.subtaskRemove')} title={t('task.subtaskRemove')}>
+                  <Icon name="trash" />
                 </button>
               </span>
             )}
@@ -333,8 +378,8 @@ function Subtasks({ v, ro }: { v: TaskView; ro: boolean }) {
           }}
         >
           <input type="text" aria-label={t('task.subtaskAdd')} placeholder={t('task.subtaskAdd')} value={text} maxLength={LIMITS.subtask} onInput={(e) => setText((e.target as HTMLInputElement).value)} />
-          <button type="submit" disabled={busy} aria-label={t('task.subtaskAdd')}>
-            +
+          <button class="btn" type="submit" disabled={busy} aria-label={t('task.subtaskAdd')}>
+            <Icon name="plus" />
           </button>
         </form>
       )}
@@ -366,7 +411,7 @@ function Files({ v, ro }: { v: TaskView; ro: boolean }) {
     });
   };
   return (
-    <section class="sec" aria-labelledby="sec-files">
+    <section class="drawer-sec sec" aria-labelledby="sec-files">
       <h3 id="sec-files">{t('task.files')}</h3>
       <ul class="files">
         {v.attachments.map((a) => (
@@ -374,14 +419,20 @@ function Files({ v, ro }: { v: TaskView; ro: boolean }) {
         ))}
         {v.links.map((l) => (
           <li key={l.id}>
-            <span aria-hidden="true">🔗 </span>
-            <a href={String(l.url)} target="_blank" rel="noopener noreferrer">
-              {String(l.title || l.url)}
-            </a>
+            <span class="file-icon">
+              <Icon name="link" large />
+            </span>
+            <span class="file-text">
+              <a class="file-name" href={String(l.url)} target="_blank" rel="noopener noreferrer">
+                {String(l.title || l.url)}
+              </a>
+            </span>
             {!ro && (
-              <button type="button" class="icon" disabled={busy} onClick={(e) => once(() => app.act('RemoveLink', { id: l.id }), e)} aria-label={t('task.linkRemove')} title={t('task.linkRemove')}>
-                🗑
-              </button>
+              <span class="row-actions">
+                <button type="button" class="btn btn-ghost btn-icon btn-sm" disabled={busy} onClick={(e) => once(() => app.act('RemoveLink', { id: l.id }), e)} aria-label={t('task.linkRemove')} title={t('task.linkRemove')}>
+                  <Icon name="trash" />
+                </button>
+              </span>
             )}
           </li>
         ))}
@@ -393,11 +444,13 @@ function Files({ v, ro }: { v: TaskView; ro: boolean }) {
             (e.target as HTMLInputElement).value = '';
             if (f) void upload(f);
           }} />
-          <button type="button" disabled={busy} onClick={() => fileInput.current?.click()}>
-            + {t('task.fileAdd')}
+          <button class="btn btn-sm" type="button" disabled={busy} onClick={() => fileInput.current?.click()}>
+            <Icon name="paperclip" />
+            {t('task.fileAdd')}
           </button>
-          <button type="button" onClick={() => setLink({ url: '', title: '' })}>
-            + {t('task.linkAdd')}
+          <button class="btn btn-sm" type="button" onClick={() => setLink({ url: '', title: '' })}>
+            <Icon name="link" />
+            {t('task.linkAdd')}
           </button>
         </div>
       )}
@@ -421,10 +474,10 @@ function Files({ v, ro }: { v: TaskView; ro: boolean }) {
             <input type="text" value={link.title} maxLength={LIMITS.linkTitle} onInput={(e) => setLink({ ...link, title: (e.target as HTMLInputElement).value })} />
           </label>
           <div class="row">
-            <button type="submit" disabled={busy}>
+            <button class="btn" type="submit" disabled={busy}>
               {t('task.save')}
             </button>
-            <button type="button" class="link" onClick={() => setLink(null)}>
+            <button type="button" class="btn-link" onClick={() => setLink(null)}>
               {t('task.cancel')}
             </button>
           </div>
@@ -467,27 +520,38 @@ function Attachment({ a, ro }: { a: Entity; ro: boolean }) {
   };
   return (
     <li>
-      <span aria-hidden="true">{thumb ? '' : '📎 '}</span>
-      {thumb && <img class="thumb" src={thumb} alt="" />}
-      <span>{name}</span> <span class="muted small">({kb(Number(a.size))})</span>
-      {purged ? (
-        <span class="muted"> – {t('task.filePurged')}</span>
+      {thumb ? (
+        <img class="thumb" src={thumb} alt="" />
       ) : (
-        <button type="button" class="small" onClick={download} title={txt ? t('task.fileWarnTxt') : undefined}>
-          {t('task.download')}
-        </button>
+        <span class="file-icon">
+          <Icon name="file" large />
+        </span>
       )}
-      {problem && <span class="error small"> {t(problem === 'missing' ? 'task.fileMissing' : 'task.fileBad')}</span>}
-      {!ro && (
-        <button type="button" class="icon" disabled={busy} onClick={(e) => once(() => app.act('RemoveAttachment', { id: a.id }), e)} aria-label={t('task.fileRemove')} title={t('task.fileRemove')}>
-          🗑
-        </button>
-      )}
-      {app.isAdmin && !purged && (
-        <button type="button" class="link small danger-link" onClick={() => setPurging(true)}>
-          {t('task.filePurge')}
-        </button>
-      )}
+      <span class="file-text">
+        <span class="file-name">{name}</span>
+        <span class="file-meta">
+          {kb(Number(a.size))}
+          {purged && <> · {t('task.filePurged')}</>}
+        </span>
+        {problem && <span class="error small">{t(problem === 'missing' ? 'task.fileMissing' : 'task.fileBad')}</span>}
+      </span>
+      <span class="row-actions">
+        {!purged && (
+          <button type="button" class="btn btn-sm" onClick={download} title={txt ? t('task.fileWarnTxt') : undefined}>
+            {t('task.download')}
+          </button>
+        )}
+        {app.isAdmin && !purged && (
+          <button type="button" class="btn btn-ghost btn-sm danger-link" onClick={() => setPurging(true)}>
+            {t('task.filePurge')}
+          </button>
+        )}
+        {!ro && (
+          <button type="button" class="btn btn-ghost btn-icon btn-sm" disabled={busy} onClick={(e) => once(() => app.act('RemoveAttachment', { id: a.id }), e)} aria-label={t('task.fileRemove')} title={t('task.fileRemove')}>
+            <Icon name="trash" />
+          </button>
+        )}
+      </span>
       {purging && <PurgeDialog sha256={String(a.sha256)} name={name} onClose={() => setPurging(false)} />}
     </li>
   );
@@ -522,7 +586,10 @@ function PurgeDialog({ sha256, name, onClose }: { sha256: string; name: string; 
   return (
     <Dialog title={t('task.filePurge')} onClose={onClose}>
       <p>{t('task.filePurgeText', { name, n: nAttachmentsGen(uses) })}</p>
-      <p class="warn">{t('task.filePurgeWarn')}</p>
+      <div class="notice notice-danger warn">
+        <Icon name="alert" />
+        <div>{t('task.filePurgeWarn')}</div>
+      </div>
       <form
         class="stack"
         onSubmit={(e) => {
@@ -535,10 +602,10 @@ function PurgeDialog({ sha256, name, onClose }: { sha256: string; name: string; 
           <input type="text" required autoFocus maxLength={LIMITS.reason} value={reason} onInput={(e) => setReason((e.target as HTMLInputElement).value)} />
         </label>
         <div class="row end">
-          <button type="button" onClick={onClose}>
+          <button class="btn" type="button" onClick={onClose}>
             {t('dlg.cancel')}
           </button>
-          <button type="submit" class="danger" disabled={busy || !reason.trim()}>
+          <button type="submit" class="btn btn-danger" disabled={busy || !reason.trim()}>
             {t('task.filePurge')}
           </button>
         </div>
@@ -555,22 +622,24 @@ function People({ v, ro }: { v: TaskView; ro: boolean }) {
   const [busy, once] = useOnce();
   const items = [...app.users.values()].filter((u) => u.status === 'active' && !v.assignees.includes(u.id)).sort((a, b) => collator.compare(a.name, b.name)).map((u) => ({ id: u.id, label: u.name }));
   return (
-    <section class="sec" aria-labelledby="sec-people">
+    <section class="drawer-sec sec" aria-labelledby="sec-people">
       <h3 id="sec-people">{t('task.assignees')}</h3>
       <div class="row wrap">
         {v.assignees.map((u) => (
           <span key={u} class="person">
-            <Avatar userId={u} /> {app.userName(u)}
+            <Avatar userId={u} />
+            {app.userName(u)}
             {!ro && (
-              <button type="button" class="chip-x" disabled={busy} onClick={(e) => once(() => app.act('RemoveAssignee', { taskId: v.id, userId: u }), e)} aria-label={t('task.assigneeRemove', { name: app.userName(u) })}>
-                ×
+              <button type="button" class="btn btn-ghost btn-icon btn-sm chip-x" disabled={busy} onClick={(e) => once(() => app.act('RemoveAssignee', { taskId: v.id, userId: u }), e)} aria-label={t('task.assigneeRemove', { name: app.userName(u) })}>
+                <Icon name="x" />
               </button>
             )}
           </span>
         ))}
         {!ro && !pick && (
-          <button type="button" class="small" onClick={() => setPick(true)}>
-            + {t('task.assigneeAdd')}
+          <button type="button" class="btn btn-sm" onClick={() => setPick(true)}>
+            <Icon name="plus" />
+            {t('task.assigneeAdd')}
           </button>
         )}
       </div>
@@ -592,15 +661,16 @@ function Tags({ v, ro }: { v: TaskView; ro: boolean }) {
       await app.act('Batch', { ops: [{ type: 'CreateTag', payload: { id, name } }, { type: 'AddTaskTag', payload: { taskId: v.id, tagId: id } }] });
     });
   return (
-    <section class="sec" aria-labelledby="sec-tags">
+    <section class="drawer-sec sec" aria-labelledby="sec-tags">
       <h3 id="sec-tags">{t('task.tags')}</h3>
       <div class="row wrap">
         {v.tags.map((tg) => (
           <TagChip key={tg.id} tag={tg} onRemove={ro ? undefined : (e) => void once(() => app.act('RemoveTaskTag', { taskId: v.id, tagId: tg.id }), e)} />
         ))}
         {!ro && !pick && (
-          <button type="button" class="small" onClick={() => setPick(true)}>
-            + {t('task.tagAdd')}
+          <button type="button" class="btn btn-sm" onClick={() => setPick(true)}>
+            <Icon name="plus" />
+            {t('task.tagAdd')}
           </button>
         )}
       </div>
@@ -616,9 +686,9 @@ function Tabs({ v }: { v: TaskView }) {
   const app = useApp();
   const history = useMemo(() => taskHistory(app, v.id), [app.version, v.id, app.lang]);
   return (
-    <section class="sec">
+    <section class="drawer-sec sec">
       <div
-        class="tabs"
+        class="segmented tabs"
         role="tablist"
         onKeyDown={(e) => {
           if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
@@ -674,11 +744,11 @@ function Conversation({ v }: { v: TaskView }) {
       <ul class="comments">
         {v.comments.map((c) =>
           c.status === 'deleted' ? (
-            <li key={c.id} class="muted small">
+            <li key={c.id} class="comment muted small">
               {t('task.commentDeleted')}
             </li>
           ) : (
-            <li key={c.id} class={c.kind === 'return' ? 'return' : ''}>
+            <li key={c.id} class={c.kind === 'return' ? 'comment return' : 'comment'}>
               <div class="comment-head">
                 <Avatar userId={String(c.createdBy)} /> <strong>{app.userName(String(c.createdBy))}</strong>{' '}
                 <span class="muted small" title={`${fmtDateTime(String(c.createdAt))} (${t('common.selfReported')})`}>
@@ -688,10 +758,10 @@ function Conversation({ v }: { v: TaskView }) {
                 {c.kind === 'return' && <span class="tagline"> · {t('act.ReturnTask')}</span>}
                 {v.status !== 'deleted' && (c.createdBy === app.me.userId || app.isAdmin) && editing !== c.id && (
                   <span class="row-actions">
-                    <button type="button" class="link small" onClick={() => (setEditing(c.id), setEditText(String(c.text)))}>
+                    <button type="button" class="btn-link small" onClick={() => (setEditing(c.id), setEditText(String(c.text)))}>
                       {t('task.commentEdit')}
                     </button>
-                    <button type="button" class="link small" disabled={busy} onClick={(e) => once(() => app.act('DeleteComment', { id: c.id }), e)}>
+                    <button type="button" class="btn-link small" disabled={busy} onClick={(e) => once(() => app.act('DeleteComment', { id: c.id }), e)}>
                       {t('task.commentDelete')}
                     </button>
                   </span>
@@ -709,10 +779,10 @@ function Conversation({ v }: { v: TaskView }) {
                 >
                   <textarea rows={3} aria-label={t('task.commentEdit')} data-orig={String(c.text)} value={editText} maxLength={LIMITS.comment} onInput={(e) => setEditText((e.target as HTMLTextAreaElement).value)} />
                   <div class="row">
-                    <button type="submit" disabled={busy}>
+                    <button class="btn" type="submit" disabled={busy}>
                       {t('task.save')}
                     </button>
-                    <button type="button" class="link" onClick={() => setEditing(null)}>
+                    <button type="button" class="btn-link" onClick={() => setEditing(null)}>
                       {t('task.cancel')}
                     </button>
                   </div>
@@ -747,7 +817,7 @@ function Conversation({ v }: { v: TaskView }) {
             }}
           />
           <div class="row">
-            <button type="submit" class="primary" disabled={busy}>
+            <button type="submit" class="btn btn-primary" disabled={busy}>
               {t('task.commentSend')}
             </button>
           </div>
@@ -791,12 +861,12 @@ function History({ entries, taskId }: { entries: AuditEntry[]; taskId: string })
                 {fmtDateTime(a.wallTime)}
               </span>{' '}
               <strong>{app.userName(a.userId ?? '')}</strong> ·{' '}
-              <button type="button" class="link" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : a.hash)}>
+              <button type="button" class="btn-link" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : a.hash)}>
                 {changeLabel(a)}
               </button>
               {a.status !== 'applied' && <span class={`hist-status ${a.status}`}> · {t(`audit.${a.status}` as Key)}</span>}
               {app.isAdmin && a.status === 'applied' && (
-                <button type="button" class="small hist-revert" onClick={() => setRevert(a)}>
+                <button type="button" class="btn btn-sm hist-revert" onClick={() => setRevert(a)}>
                   {t('revert.button')}
                 </button>
               )}

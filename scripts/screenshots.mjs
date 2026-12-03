@@ -39,7 +39,7 @@ try {
   await shot(admin, 'uzivatele.jpg', { x: 0, y: 0, width: 1200, height: 420 });
   await admin.evaluate(() => (location.hash = '#/admin/audit'));
   await admin.waitForSelector('table.audit');
-  await admin.click('table.audit tbody tr >> nth=2 >> button.link');
+  await admin.click('table.audit tbody tr >> nth=2 >> button.btn-link');
   await admin.waitForSelector('.change-detail');
   await shot(admin, 'audit.jpg');
   await admin.close();

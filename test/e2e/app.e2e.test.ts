@@ -62,7 +62,15 @@ describe('demo mode over file://', () => {
     // Mark done: the dialog warns about the open subtask.
     await page.click('.drawer .task-head button:has-text("Hotovo")');
     await page.waitForSelector('dialog[open] .warn:has-text("1 z 1")');
-    await page.click('dialog[open] button.primary');
+    // The focus starts on the first field, not on the close button of the dialog header.
+    expect(await page.evaluate(() => (document.activeElement as HTMLInputElement | null)?.type)).toBe('date');
+    // The close button of the header closes the dialog and writes nothing.
+    await page.click('dialog[open] .dialog-head button[aria-label="Zavřít"]');
+    await page.waitForSelector('dialog[open]', { state: 'detached' });
+    expect(await page.textContent('.drawer .task-head .status')).toContain('Přiřazeno');
+    await page.click('.drawer .task-head button:has-text("Hotovo")');
+    await page.waitForSelector('dialog[open] .warn:has-text("1 z 1")');
+    await page.click('dialog[open] button.btn-primary');
     await page.waitForSelector('.drawer .task-head .status:has-text("Hotovo")');
     // Petr is not a verifier: no "Zkontrolováno" button.
     expect(await page.locator('.drawer .task-head button:has-text("Zkontrolováno")').count()).toBe(0);
@@ -72,11 +80,11 @@ describe('demo mode over file://', () => {
     await page.waitForSelector('.drawer', { state: 'detached' });
     await page.keyboard.press('/');
     await page.keyboard.type('skoleni e2e');
-    await page.waitForFunction(() => document.querySelectorAll('.card').length === 1);
-    await page.click('.seg button:has-text("Tabulka")');
+    await page.waitForFunction(() => document.querySelectorAll('.task').length === 1);
+    await page.click('.segmented button:has-text("Tabulka")');
     await page.waitForSelector('table.tasks td a:has-text("Připravit školení e2e")');
-    expect(await page.locator('.chips .fchip').count()).toBe(1);
-    await page.click('.chips button:has-text("Zrušit filtry")');
+    expect(await page.locator('.filter-chips .filter-chip').count()).toBe(1);
+    await page.click('.filter-chips button:has-text("Zrušit filtry")');
     await page.waitForFunction(() => document.querySelectorAll('table.tasks tbody tr').length > 5);
 
     // Switch the demo user to Věra (verifier) and verify the task.
@@ -196,7 +204,7 @@ describe('real flow with a folder (OPFS instead of the native dialogs, http://12
     await page.fill('label:has-text("Heslo znovu") input', 'heslo-pro-test-1');
     await page.click('button:has-text("Vytvořit novou instalaci")');
     await page.waitForSelector('main .page h1:has-text("Všechny úkoly")');
-    await page.waitForSelector('text=Žádné úkoly.');
+    await page.waitForSelector('text=Žádné úkoly v tomto zobrazení.');
     await page.keyboard.press('n');
     await page.fill('dialog input[type=text]', 'První úkol');
     await page.click('dialog button:has-text("Vytvořit")');
@@ -262,7 +270,7 @@ describe('real flow with a folder (OPFS instead of the native dialogs, http://12
     expect(await page.textContent('.bell-n')).toBe('1');
     expect(await page.getAttribute('.bell button', 'aria-label')).toBe('Upozornění: 1 nepřečtené');
     await page.click('.bell button');
-    await page.click('#notif-list button:has-text("Vše přečteno")');
+    await page.click('#notif-list button:has-text("Označit vše jako přečtené")');
     await page.waitForSelector('.bell-n', { state: 'detached' });
     // The read state is saved (encrypted) and stays after a new start. Wait until no save is pending.
     await page.waitForSelector('.bell[data-saved]');
@@ -302,7 +310,7 @@ describe('real flow with a folder (OPFS instead of the native dialogs, http://12
     await page.click('button:has-text("Vytvořit novou instalaci")');
     await page.waitForSelector('main .page h1:has-text("Všechny úkoly")');
     await page.evaluate(() => (location.hash = '#/admin/enroll'));
-    await page.waitForSelector('text=Žádné čekající žádosti.');
+    await page.waitForSelector('text=Žádné čekající žádosti o přístup.');
     // A request file arrives (for example by the OneDrive sync). It is not an op. The content
     // is not a valid request: the list shows it as invalid, and that is sufficient here.
     const put = (name: string) =>
@@ -499,7 +507,7 @@ describe('real flow with a folder (OPFS instead of the native dialogs, http://12
     // The audit page lists the rejected ops, and its filters work.
     await page.evaluate(() => (location.hash = '#/admin/audit'));
     await page.waitForSelector('table.audit tr.rejected:has-text("__proto__")');
-    await page.click('table.audit tr.rejected:has-text("toString") button.link');
+    await page.click('table.audit tr.rejected:has-text("toString") button.btn-link');
     await page.waitForSelector('.change-detail');
     await page.selectOption('select[aria-label="Změna"]', 'toString');
     await page.waitForSelector('text=Zobrazena 1 změna');

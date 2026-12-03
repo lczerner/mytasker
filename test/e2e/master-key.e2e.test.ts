@@ -116,7 +116,7 @@ describe('master key file of all apps', () => {
       // not sync yet. "Změnit složku" is the primary button.
       await page.waitForSelector('h1:has-text("Nová instalace")');
       expect(await page.locator('input[type=password]').count()).toBe(0);
-      expect(await page.locator('button.primary:has-text("Změnit složku")').count()).toBe(1);
+      expect(await page.locator('button.btn-primary:has-text("Změnit složku")').count()).toBe(1);
 
       // "Vytvořit novou instalaci" warns that a new key file replaces the stored key, and "Zpět" returns.
       await page.click('button:has-text("Vytvořit novou instalaci")');

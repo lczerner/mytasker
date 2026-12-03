@@ -7,6 +7,7 @@ import { matches, queryTerms } from '../domain/search';
 import { dueState, type TaskView } from '../domain/view';
 import { href, useApp } from './ctx';
 import { collator, fmtDate, nTasks, quote, statusLabel, t, type Key, nShowMore } from './i18n';
+import { Icon } from './Icon';
 import { Avatar, DueLabel, StatusBadge, TagChip } from './widgets';
 
 export type ListKind = 'all' | 'mine' | 'review' | 'created';
@@ -62,9 +63,12 @@ export function TaskList({ kind }: { kind: ListKind }) {
     <section class="page" aria-labelledby="page-title">
       <div class="page-head">
         <h1 id="page-title">
-          {title} <span class="count">({nTasks(sorted.length)})</span>
+          {title} <span class="count" title={nTasks(sorted.length)}>
+            {sorted.length}
+            <span class="sr-only"> ({nTasks(sorted.length)})</span>
+          </span>
         </h1>
-        <div class="seg" role="group" aria-label={`${t('view.board')} / ${t('view.table')}`}>
+        <div class="segmented" role="group" aria-label={`${t('view.board')} / ${t('view.table')}`}>
           <button type="button" aria-pressed={mode === 'board'} onClick={() => setQuery({ view: undefined })}>
             {t('view.board')}
           </button>
@@ -73,16 +77,16 @@ export function TaskList({ kind }: { kind: ListKind }) {
           </button>
         </div>
       </div>
-      <div class="row wrap filter-row">
+      <div class="toolbar filter-row">
         <Filters tags={fTags} who={fWho} status={fStatus} />
         {(kind === 'all' || kind === 'created') && !fStatus.includes('verified') && (
-          <label class="toggle">
+          <label class="check toggle">
             <input type="checkbox" checked={q.verified === '1'} onChange={() => setQuery({ verified: q.verified === '1' ? undefined : '1' })} /> {t('filter.showVerified', { n: verifiedMatching })}
           </label>
         )}
       </div>
       {active > 0 && (
-        <div class="chips" role="group" aria-label={t('filter.active')}>
+        <div class="filter-chips" role="group" aria-label={t('filter.active')}>
           {q.q && <FilterChip label={quote(q.q)} onRemove={() => setQuery({ q: undefined })} />}
           {fTags.map((id) => (
             <FilterChip key={id} label={app.tags.find((x) => x.id === id)?.name ?? id} onRemove={() => setQuery({ tags: fTags.filter((x) => x !== id).join(',') || undefined })} />
@@ -93,13 +97,19 @@ export function TaskList({ kind }: { kind: ListKind }) {
           {fStatus.map((s) => (
             <FilterChip key={s} label={statusLabel(s)} onRemove={() => setQuery({ status: fStatus.filter((x) => x !== s).join(',') || undefined })} />
           ))}
-          <button type="button" class="link" onClick={() => setQuery({ q: undefined, tags: undefined, who: undefined, status: undefined })}>
+          <button type="button" class="btn btn-ghost btn-sm" onClick={() => setQuery({ q: undefined, tags: undefined, who: undefined, status: undefined })}>
             {t('filter.clear')}
           </button>
         </div>
       )}
       {sorted.length === 0 ? (
-        <p class="empty">{active ? t('view.emptyFiltered') : t('view.empty')}</p>
+        <div class="panel">
+          <div class="empty">
+            <Icon name={active ? 'search' : 'inbox'} />
+            <div class="empty-title">{active ? t('view.emptyFiltered') : t('view.empty')}</div>
+            <div>{active ? t('view.emptyFilteredHint') : t(`view.emptyHint.${kind}`)}</div>
+          </div>
+        </div>
       ) : mode === 'board' ? (
         <Board key={pageKey} tasks={sorted} columns={showVerified ? BOARD : BOARD.filter((s) => s !== 'verified')} />
       ) : (
@@ -111,10 +121,10 @@ export function TaskList({ kind }: { kind: ListKind }) {
 
 function FilterChip({ label, onRemove }: { label: string; onRemove: () => void }) {
   return (
-    <span class="fchip">
+    <span class="filter-chip">
       {label}
       <button type="button" class="chip-x" aria-label={t('filter.remove', { name: label })} onClick={onRemove}>
-        ×
+        <Icon name="x" />
       </button>
     </span>
   );
@@ -128,47 +138,50 @@ function Filters({ tags, who, status }: { tags: string[]; who: string[]; status:
   };
   const users = [...app.users.values()].filter((u) => u.status === 'active').sort((a, b) => collator.compare(a.name, b.name));
   return (
-    <div class="filters">
-      <details class="dd">
-        <summary>
-          {t('filter.tags')} {tags.length > 0 && <span class="badge">{tags.length}</span>}
+    <>
+      <details class="dropdown dd">
+        <summary class="btn">
+          {t('filter.tags')} {tags.length > 0 && <span class="count count-signal">{tags.length}</span>}
+          <Icon name="chevron-down" />
         </summary>
-        <div class="dd-menu">
+        <div class="dropdown-menu dd-menu">
           {app.tags.map((tg) => (
-            <label key={tg.id}>
+            <label key={tg.id} class="check">
               <input type="checkbox" checked={tags.includes(tg.id)} onChange={() => toggle('tags', tags, tg.id)} /> {tg.name}
             </label>
           ))}
         </div>
       </details>
-      <details class="dd">
-        <summary>
-          {t('filter.assignees')} {who.length > 0 && <span class="badge">{who.length}</span>}
+      <details class="dropdown dd">
+        <summary class="btn">
+          {t('filter.assignees')} {who.length > 0 && <span class="count count-signal">{who.length}</span>}
+          <Icon name="chevron-down" />
         </summary>
-        <div class="dd-menu">
-          <label>
+        <div class="dropdown-menu dd-menu">
+          <label class="check">
             <input type="checkbox" checked={who.includes('none')} onChange={() => toggle('who', who, 'none')} /> <em>{t('filter.unassigned')}</em>
           </label>
           {users.map((u) => (
-            <label key={u.id}>
+            <label key={u.id} class="check">
               <input type="checkbox" checked={who.includes(u.id)} onChange={() => toggle('who', who, u.id)} /> {u.name}
             </label>
           ))}
         </div>
       </details>
-      <details class="dd">
-        <summary>
-          {t('filter.status')} {status.length > 0 && <span class="badge">{status.length}</span>}
+      <details class="dropdown dd">
+        <summary class="btn">
+          {t('filter.status')} {status.length > 0 && <span class="count count-signal">{status.length}</span>}
+          <Icon name="chevron-down" />
         </summary>
-        <div class="dd-menu">
+        <div class="dropdown-menu dd-menu">
           {BOARD.map((s) => (
-            <label key={s}>
+            <label key={s} class="check">
               <input type="checkbox" checked={status.includes(s)} onChange={() => toggle('status', status, s)} /> {statusLabel(s)}
             </label>
           ))}
         </div>
       </details>
-    </div>
+    </>
   );
 }
 
@@ -196,16 +209,16 @@ function Board({ tasks, columns }: { tasks: TaskView[]; columns: Status[] }) {
   // The number of shown cards for each column. "Zobrazit další" shows the next page.
   const [shown, setShown] = useState<Partial<Record<Status, number>>>({});
   return (
-    <div class="board" style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(12rem, 1fr))` }}>
+    <div class="board" style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(13rem, 1fr))` }}>
       {columns.map((s) => {
         const col = tasks.filter((v) => v.status === s);
         const n = shown[s] ?? BOARD_PAGE;
         return (
-          <section key={s} class={`col col-${s}`} aria-label={statusLabel(s)}>
-            <h2 class="col-head">
-              <StatusBadge status={s} /> <span class="count">{col.length}</span>
+          <section key={s} class={`column col-${s}`} aria-label={statusLabel(s)}>
+            <h2 class="column-head">
+              <StatusBadge status={s} /> <span class="subtle small num">{col.length}</span>
             </h2>
-            <ul class="cards">
+            <ul class="column-list">
               {col.slice(0, n).map((v) => (
                 <li key={v.id}>
                   <Card v={v} />
@@ -215,7 +228,7 @@ function Board({ tasks, columns }: { tasks: TaskView[]; columns: Status[] }) {
             {col.length > n && (
               <button
                 type="button"
-                class="more"
+                class="btn btn-sm show-more"
                 onClick={(e) => {
                   // The button can disappear (last page): the focus goes to the first new card.
                   const list = (e.currentTarget as HTMLElement).previousElementSibling;
@@ -237,20 +250,20 @@ function Card({ v }: { v: TaskView }) {
   const { route, now, settings } = useApp();
   const ds = dueState(v, now, settings.dueSoonDays);
   return (
-    <a class={`card ${ds ?? ''}`} href={href(route.path, { ...route.query, task: v.id })} data-task={v.id}>
-      <span class="card-title">{v.title}</span>
+    <a class={`task ${ds ?? ''}`} href={href(route.path, { ...route.query, task: v.id })} data-task={v.id}>
+      <span class="task-title">{v.title}</span>
       {v.due && <DueLabel due={v.due} status={v.status} short />}
       {v.tags.length > 0 && (
-        <span class="tags">
+        <span class="task-tags">
           {v.tags.map((tg) => (
             <TagChip key={tg.id} tag={tg} />
           ))}
         </span>
       )}
-      <span class="card-foot">
+      <span class="task-foot">
         {v.subtasks.length > 0 && (
           <span class="meta" title={t('card.subtasks', { done: v.subtasksDone, total: v.subtasks.length })}>
-            <span aria-hidden="true">☑ </span>
+            <Icon name="check" />
             <span class="sr-only">{t('card.subtasks', { done: v.subtasksDone, total: v.subtasks.length })}</span>
             <span aria-hidden="true">
               {v.subtasksDone}/{v.subtasks.length}
@@ -259,13 +272,15 @@ function Card({ v }: { v: TaskView }) {
         )}
         {v.commentCount > 0 && (
           <span class="meta" title={t('card.comments', { n: v.commentCount })}>
-            <span aria-hidden="true">💬 {v.commentCount}</span>
+            <Icon name="message" />
+            <span aria-hidden="true">{v.commentCount}</span>
             <span class="sr-only">{t('card.comments', { n: v.commentCount })}</span>
           </span>
         )}
         {v.attachments.length > 0 && (
           <span class="meta" title={t('card.attachments', { n: v.attachments.length })}>
-            <span aria-hidden="true">📎 {v.attachments.length}</span>
+            <Icon name="paperclip" />
+            <span aria-hidden="true">{v.attachments.length}</span>
             <span class="sr-only">{t('card.attachments', { n: v.attachments.length })}</span>
           </span>
         )}
@@ -287,14 +302,15 @@ function Table({ tasks, sort, dir }: { tasks: TaskView[]; sort: string; dir: str
     return (
       <th scope="col" aria-sort={on ? (dir === 'asc' ? 'ascending' : 'descending') : 'none'}>
         <button type="button" class="th" onClick={() => setQuery({ sort: key, dir: on && dir === 'asc' ? 'desc' : 'asc' })} aria-label={t('col.sortBy', { name: t(label) })}>
-          {t(label)} {on ? (dir === 'asc' ? '▲' : '▼') : ''}
+          {t(label)}
+          {on && <Icon name={dir === 'asc' ? 'arrow-up' : 'arrow-down'} />}
         </button>
       </th>
     );
   };
   return (
     <div class="table-box">
-      <table class="tasks">
+      <table class="table tasks">
         <thead>
           <tr>
             {head('title', 'col.title')}
@@ -315,7 +331,7 @@ function Table({ tasks, sort, dir }: { tasks: TaskView[]; sort: string; dir: str
                 {v.subtasks.length > 0 && (
                   <span class="meta" title={t('card.subtasks', { done: v.subtasksDone, total: v.subtasks.length })}>
                     {' '}
-                    <span aria-hidden="true">☑ </span>
+                    <Icon name="check" />
                     {v.subtasksDone}/{v.subtasks.length}
                   </span>
                 )}
@@ -338,7 +354,7 @@ function Table({ tasks, sort, dir }: { tasks: TaskView[]; sort: string; dir: str
       {tasks.length > n && (
         <button
           type="button"
-          class="more"
+          class="btn btn-sm show-more"
           onClick={(e) => {
             const box = (e.currentTarget as HTMLElement).parentElement;
             setN(n + TABLE_PAGE);

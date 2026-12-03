@@ -2,9 +2,10 @@
 // Copyright 2026, Lukáš Czerner <lukas@czerner.cz>
 // Notifications: the read state (encrypted, per user), the bell with the list, and the start banner.
 // The notifications come from src/domain/notifications.ts (docs/data-model.md §12).
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { computeNotifications, initialReadState, markRead as addRead, unread, type Notification, type NotificationKind, type ReadState } from '../domain/notifications';
 import { dueState } from '../domain/view';
+import { Icon, type IconName } from './Icon';
 import { href, useApp } from './ctx';
 import { fmtRelative, nTasks, nUnread, nVerifyWaiting, t, type Key } from './i18n';
 
@@ -18,15 +19,15 @@ const READ_NAME = 'notifications';
 /** The list shows the unread notifications and the newest read ones, at most this number. */
 export const LIST_MAX = 50;
 
-const ICON: Record<NotificationKind, string> = {
-  due: '⏰',
-  overdue: '‼',
-  assigned: '➜',
-  comment: '💬',
-  mention: '@',
-  returned: '↩',
-  superseded: '⚠',
-  verify: '✔',
+const ICON: Record<NotificationKind, IconName> = {
+  due: 'clock',
+  overdue: 'alert',
+  assigned: 'user',
+  comment: 'message',
+  mention: 'message',
+  returned: 'undo',
+  superseded: 'alert',
+  verify: 'shield',
 };
 
 export interface NotifModel {
@@ -106,8 +107,9 @@ export function Bell({ model }: { model: NotifModel }) {
   const box = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const n = model.unread.length;
-  // A click outside the list or Esc closes it.
-  useEffect(() => {
+  // A click outside the list or Esc closes it. A layout effect: the listeners are there at once,
+  // also for an Esc right after the click that opens the list (a useEffect runs after the paint).
+  useLayoutEffect(() => {
     if (!open) return;
     const click = (e: MouseEvent) => {
       if (!box.current?.contains(e.target as Node)) setOpen(false);
@@ -134,9 +136,10 @@ export function Bell({ model }: { model: NotifModel }) {
   const title = (id: string | null) => (id ? (app.views.get(id)?.title ?? t('notif.unknownTask')) : '');
 
   return (
-    <div class="bell" ref={box} data-ready={model.ready ? '1' : undefined} data-saved={model.saved ? '1' : undefined}>
+    <div class="bell has-badge" ref={box} data-ready={model.ready ? '1' : undefined} data-saved={model.saved ? '1' : undefined}>
       <button
         ref={button}
+        class="btn btn-icon"
         type="button"
         aria-expanded={open}
         aria-controls="notif-list"
@@ -144,25 +147,28 @@ export function Bell({ model }: { model: NotifModel }) {
         title={t('top.notifications')}
         onClick={() => setOpen(!open)}
       >
-        <span aria-hidden="true">🔔</span>
-        {n > 0 && (
-          <span class="bell-n" aria-hidden="true">
-            {n > 99 ? '99+' : n}
-          </span>
-        )}
+        <Icon name="bell" />
       </button>
+      {n > 0 && (
+        <span class="count count-danger bell-n" aria-hidden="true">
+          {n > 99 ? '99+' : n}
+        </span>
+      )}
       {open && (
-        <div id="notif-list" class="notif-pop" role="region" aria-label={t('top.notifications')}>
-          <div class="row notif-head">
+        <div id="notif-list" class="popover notif-pop" role="region" aria-label={t('top.notifications')}>
+          <div class="popover-head notif-head">
             <h2>{t('top.notifications')}</h2>
-            <button type="button" class="link" disabled={!n} onClick={() => model.markRead(model.unread)}>
+            <button type="button" class="btn btn-ghost btn-sm" disabled={!n} onClick={() => model.markRead(model.unread)}>
               {t('notif.allRead')}
             </button>
           </div>
           {list.length === 0 ? (
-            <p class="muted">{t('notif.empty')}</p>
+            <div class="empty compact">
+              <Icon name="bell" />
+              <div>{t('notif.empty')}</div>
+            </div>
           ) : (
-            <ul>
+            <ul class="notif-list">
               {list.map((x) => {
                 const tx = notifText(x, title);
                 const isNew = model.unreadIds.has(x.id);
@@ -175,10 +181,8 @@ export function Bell({ model }: { model: NotifModel }) {
                 const Tag = target ? 'a' : 'button';
                 return (
                   <li key={x.id} class={isNew ? 'unread' : ''}>
-                    <Tag class="notif-item" {...(target ? { href: target } : { type: 'button' })} onClick={onClick}>
-                      <span class="notif-icon" aria-hidden="true">
-                        {ICON[x.kind]}
-                      </span>
+                    <Tag class={`notif notif-item${isNew ? ' unread' : ''}`} {...(target ? { href: target } : { type: 'button' })} onClick={onClick}>
+                      <Icon name={ICON[x.kind]} />
                       <span class="notif-body">
                         <span class="notif-kind">
                           {isNew && <span class="sr-only">{t('notif.new')} </span>}
@@ -226,15 +230,16 @@ export function StartBanner() {
   if (counts.verify) parts.push({ text: nVerifyWaiting(counts.verify), link: href(['review']) });
   if (closed || !parts.length) return null;
   return (
-    <div class="start-banner" role="status">
+    <div class="banner start-banner" role="status">
+      <Icon name="clock" />
       {parts.map((p, i) => (
         <span key={p.link}>
           {i > 0 && <span aria-hidden="true"> · </span>}
           <a href={p.link}>{p.text}</a>
         </span>
       ))}
-      <button type="button" class="link chip-x" aria-label={t('banner.close')} onClick={() => setClosed(true)}>
-        ×
+      <button type="button" class="btn btn-ghost btn-icon btn-sm chip-x" aria-label={t('banner.close')} onClick={() => setClosed(true)}>
+        <Icon name="x" />
       </button>
     </div>
   );

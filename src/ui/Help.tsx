@@ -204,7 +204,7 @@ export function HelpPage({ guide }: { guide: Guide }) {
   return (
     <section class="page help">
       {app.isAdmin && (
-        <div class="seg help-switch" role="group" aria-label={t('help.title')}>
+        <div class="segmented help-switch" role="group" aria-label={t('help.title')}>
           <button type="button" aria-pressed={guide === 'user'} onClick={() => app.nav(href(ROUTE.user))}>
             {t('help.user')}
           </button>
@@ -232,7 +232,7 @@ export function HelpDialog({ onClose }: { onClose: () => void }) {
         <DocView guide="user" onLocal={onLocal} />
       </div>
       <div class="row end">
-        <button type="button" class="primary" autoFocus onClick={onClose}>
+        <button type="button" class="btn btn-primary" autoFocus onClick={onClose}>
           {t('task.close')}
         </button>
       </div>

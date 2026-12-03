@@ -115,11 +115,18 @@ const ALLOWED_URLS = [
   { protocol: 'http:', hostname: 'www.w3.org' },
   { protocol: 'https:', hostname: 'example.invalid' },
 ];
+/**
+ * Exact URLs that the file can contain: the 2 URLs in the unchanged text of the SIL Open Font
+ * License of the fonts (THIRD-PARTY-NOTICES.md, shown as text in the license dialog). Text is not a
+ * request: the browser step of the build check makes sure that the page makes no request.
+ */
+const ALLOWED_EXACT = new Set(['http://scripts.sil.org/OFL', 'https://github.com/JetBrains/JetBrainsMono']);
 
 /** The external URLs (http, https, ws, wss) of the HTML that are not in the allow list. */
 export function urlErrors(html) {
   const urls = [...html.matchAll(/\b(?:https?|wss?):\/\/[^\s"'`)<>\\]+/gi)].map((m) => m[0]);
   const bad = urls.filter((u) => {
+    if (ALLOWED_EXACT.has(u)) return false;
     let url;
     try {
       url = new URL(u);

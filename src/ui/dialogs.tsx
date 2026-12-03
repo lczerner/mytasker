@@ -88,10 +88,10 @@ export function NewTaskDialog({ onClose }: { onClose: () => void }) {
           </fieldset>
         )}
         <div class="row end">
-          <button type="button" onClick={onClose}>
+          <button class="btn" type="button" onClick={onClose}>
             {t('dlg.cancel')}
           </button>
-          <button type="submit" class="primary" disabled={busy}>
+          <button type="submit" class="btn btn-primary" disabled={busy}>
             {t('dlg.new.create')}
           </button>
         </div>
@@ -121,7 +121,7 @@ export function DoneDialog({ v, onClose }: { v: TaskView; onClose: () => void })
           });
         }}
       >
-        {open > 0 && <p class="warn">{t('dlg.done.open', { n: open, total: v.subtasks.length })}</p>}
+        {open > 0 && <p class="notice notice-warning warn">{t('dlg.done.open', { n: open, total: v.subtasks.length })}</p>}
         <div class="row wrap">
           <label>
             {t('dlg.done.date')} <input type="date" required value={date} onInput={(e) => setDate((e.target as HTMLInputElement).value)} />
@@ -132,10 +132,10 @@ export function DoneDialog({ v, onClose }: { v: TaskView; onClose: () => void })
           </label>
         </div>
         <div class="row end">
-          <button type="button" onClick={onClose}>
+          <button class="btn" type="button" onClick={onClose}>
             {t('dlg.cancel')}
           </button>
-          <button type="submit" class="primary" disabled={busy}>
+          <button type="submit" class="btn btn-primary" disabled={busy}>
             {t('act.CompleteTask')}
           </button>
         </div>
@@ -165,10 +165,10 @@ export function ReturnDialog({ v, onClose }: { v: TaskView; onClose: () => void 
           <textarea rows={4} required autoFocus maxLength={LIMITS.comment} value={text} onInput={(e) => setText((e.target as HTMLTextAreaElement).value)} />
         </label>
         <div class="row end">
-          <button type="button" onClick={onClose}>
+          <button class="btn" type="button" onClick={onClose}>
             {t('dlg.cancel')}
           </button>
-          <button type="submit" class="primary" disabled={busy}>
+          <button type="submit" class="btn btn-primary" disabled={busy}>
             {t('act.ReturnTask')}
           </button>
         </div>
@@ -184,12 +184,12 @@ export function DeleteDialog({ v, onClose }: { v: TaskView; onClose: () => void 
     <Dialog title={t('dlg.delete.title')} onClose={onClose}>
       <p>{t('dlg.delete.text', { title: v.title })}</p>
       <div class="row end">
-        <button type="button" onClick={onClose} autoFocus>
+        <button class="btn" type="button" onClick={onClose} autoFocus>
           {t('dlg.cancel')}
         </button>
         <button
           type="button"
-          class="danger"
+          class="btn btn-danger"
           disabled={busy}
           onClick={() =>
             once(async () => {
@@ -227,10 +227,10 @@ export function ResumeDialog({ v, onClose }: { v: TaskView; onClose: () => void 
         <p class="muted">{t('dlg.resume.due')}</p>
         <DueInputs date={date} time={time} setDate={setDate} setTime={setTime} />
         <div class="row end">
-          <button type="button" onClick={onClose}>
+          <button class="btn" type="button" onClick={onClose}>
             {t('dlg.cancel')}
           </button>
-          <button type="submit" class="primary" disabled={busy}>
+          <button type="submit" class="btn btn-primary" disabled={busy}>
             {t('act.ResumeTask')}
           </button>
         </div>

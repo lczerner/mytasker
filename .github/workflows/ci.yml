@@ -3,8 +3,9 @@
 # CI for pull requests and for master: typecheck, tests (unit, property, simulation), SBOM with
 # its checks, build check and browser tests. All test data is synthetic.
 #
-# mytasker uses the public repository lczerner/oplog-core as "file:../oplog-core". The CI checks
-# out the commit of .oplog-core-ref next to mytasker. The checkout needs no key and no secret,
+# mytasker uses the public repositories lczerner/oplog-core and lczerner/czerner-apps-ui as
+# "file:../oplog-core" and "file:../czerner-apps-ui". The CI checks out the commits of
+# .oplog-core-ref and .czerner-apps-ui-ref next to mytasker. The checkout needs no key and no secret,
 # so the CI also works for pull requests from forks and for Dependabot pull requests.
 # See AGENTS.md §7.
 name: CI
@@ -49,6 +50,19 @@ jobs:
           ref: ${{ steps.oplog.outputs.ref }}
           path: oplog-core
           persist-credentials: false
+      - name: Pinned czerner-apps-ui commit
+        id: ui
+        shell: bash
+        run: |
+          ref=$(tr -d '[:space:]' < .czerner-apps-ui-ref)
+          [[ $ref =~ ^[0-9a-f]{40}$ ]] || { echo "::error::.czerner-apps-ui-ref must contain a full 40-character commit SHA (make czerner-apps-ui-ref)"; exit 1; }
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: lczerner/czerner-apps-ui
+          ref: ${{ steps.ui.outputs.ref }}
+          path: czerner-apps-ui
+          persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: mytasker/.nvmrc
@@ -56,10 +70,12 @@ jobs:
           cache-dependency-path: |
             mytasker/package-lock.json
             oplog-core/package-lock.json
-      - name: Install (mytasker and oplog-core)
+            czerner-apps-ui/package-lock.json
+      - name: Install (mytasker and the linked packages)
         run: |
           npm ci
           npm ci --prefix ../oplog-core
+          npm ci --prefix ../czerner-apps-ui
       - name: Typecheck
         run: npm run typecheck
       - name: Unit, property and simulation tests
@@ -101,6 +117,19 @@ jobs:
           ref: ${{ steps.oplog.outputs.ref }}
           path: oplog-core
           persist-credentials: false
+      - name: Pinned czerner-apps-ui commit
+        id: ui
+        shell: bash
+        run: |
+          ref=$(tr -d '[:space:]' < .czerner-apps-ui-ref)
+          [[ $ref =~ ^[0-9a-f]{40}$ ]] || { echo "::error::.czerner-apps-ui-ref must contain a full 40-character commit SHA (make czerner-apps-ui-ref)"; exit 1; }
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: lczerner/czerner-apps-ui
+          ref: ${{ steps.ui.outputs.ref }}
+          path: czerner-apps-ui
+          persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: mytasker/.nvmrc
@@ -108,10 +137,12 @@ jobs:
           cache-dependency-path: |
             mytasker/package-lock.json
             oplog-core/package-lock.json
-      - name: Install (mytasker and oplog-core)
+            czerner-apps-ui/package-lock.json
+      - name: Install (mytasker and the linked packages)
         run: |
           npm ci
           npm ci --prefix ../oplog-core
+          npm ci --prefix ../czerner-apps-ui
       - name: Browser version
         run: '"$CHROMIUM" --version'
       - name: Build and build check (1 file, no URLs, CSP, notices, loads over file://)

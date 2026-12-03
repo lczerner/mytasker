@@ -6,9 +6,9 @@ The admins use the Czech admin guide for the daily work. It is part of the app (
 
 ## 1. Build and test
 
-Requirements: Node.js 22 or later, Chromium for the build check and the e2e tests, and the repository `oplog-core` in `../oplog-core` at the commit of `.oplog-core-ref` (README, "Quick start").
+Requirements: Node.js 22 or later, Chromium for the build check and the e2e tests, the repository `oplog-core` in `../oplog-core` at the commit of `.oplog-core-ref`, and the repository `czerner-apps-ui` in `../czerner-apps-ui` at the commit of `.czerner-apps-ui-ref` (README, "Quick start").
 
-For local work, `OPLOG_CORE_DIR` can select a different oplog-core folder, for example a git worktree. Run `make oplog-core-link` after you set it, and again after each `npm ci`. `make check` stops if `node_modules/oplog-core` is not a link to `OPLOG_CORE_DIR`. `npm sbom` accepts only `../oplog-core`. Thus `make check` skips the SBOM checks with a warning, and `make sbom` fails. `make release` stops at the start if `OPLOG_CORE_DIR` or `node_modules/oplog-core` is not `../oplog-core`.
+For local work, `OPLOG_CORE_DIR` can select a different oplog-core folder, for example a git worktree. Run `make oplog-core-link` after you set it, and again after each `npm ci`. `make check` stops if `node_modules/oplog-core` is not a link to `OPLOG_CORE_DIR`. `npm sbom` accepts only `../oplog-core`. Thus `make check` skips the SBOM checks with a warning, and `make sbom` fails. `make release` stops at the start if `OPLOG_CORE_DIR` or `node_modules/oplog-core` is not `../oplog-core`. For czerner-apps-ui, `CZERNER_APPS_UI_DIR` and `make czerner-apps-ui-link` work in the same way, with the same rules.
 
 ```sh
 make install          # npm ci
@@ -25,8 +25,8 @@ make demo             # build, then print the URL of the demo mode
 2. If the release has changes for the users, increase `version` in `package.json` first, in a pull request (AGENTS.md §7).
 3. Tag the commit on `master` locally: `git tag -a v<version> -m "mytasker <version>"`. Do not push the tag yet. The tag must agree with `version` in `package.json`.
 4. Run `make release` on a trusted computer. The release script stops in these cases:
-   - `node_modules/oplog-core` or `OPLOG_CORE_DIR` is not `../oplog-core`.
-   - The code of `../oplog-core` is not clean or not at the pinned commit (`.oplog-core-ref`).
+   - `node_modules/oplog-core` or `OPLOG_CORE_DIR` is not `../oplog-core`, or `node_modules/czerner-apps-ui` or `CZERNER_APPS_UI_DIR` is not `../czerner-apps-ui`.
+   - The code of `../oplog-core` or `../czerner-apps-ui` is not clean or not at the pinned commit (`.oplog-core-ref`, `.czerner-apps-ui-ref`).
    - The git tree is not clean: a changed tracked file, or an untracked file that git does not ignore.
    - HEAD is not exactly the commit of the tag `v<version>`.
 5. The result is in `release/app/` and `release/`:

@@ -50,7 +50,7 @@ export function LangButton({ small }: { small?: boolean }) {
   const { lang, setLang } = useLang();
   const other: Lang = lang === 'cs' ? 'en' : 'cs';
   return (
-    <button type="button" class={small ? 'link small' : 'link'} lang={other} onClick={() => setLang(other)}>
+    <button type="button" class={small ? 'btn btn-sm' : 'btn'} lang={other} onClick={() => setLang(other)}>
       {t('lang.switch')}
     </button>
   );

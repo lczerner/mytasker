@@ -3,8 +3,9 @@
 # Dependency updates. Security updates are separate (repository settings:
 # Dependabot alerts and Dependabot security updates, both on).
 #
-# oplog-core is a local link (file:../oplog-core, pinned in .oplog-core-ref). Dependabot does not
-# update it; its own repository has its own Dependabot configuration.
+# oplog-core and czerner-apps-ui are local links (file:../<name>, pinned in .oplog-core-ref and
+# .czerner-apps-ui-ref). Dependabot does not update them. Their own repositories have their own
+# Dependabot configuration.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -20,6 +21,7 @@ updates:
       prefix-development: deps-dev
     ignore:
       - dependency-name: oplog-core
+      - dependency-name: czerner-apps-ui
     groups:
       # Build and test tools: 1 PR for all minor and patch updates.
       # Major updates of dev tools come as separate PRs.

@@ -7,6 +7,7 @@ import { Fragment } from 'preact';
 import { useMemo, useRef, useState } from 'preact/hooks';
 import { trustRootDiff } from '../app/start';
 import { DATA, ROLES, type Status } from '../domain/constants';
+import { Icon } from './Icon';
 import { href, useApp, type AppCtx } from './ctx';
 import { auditText, fieldName, fmtDateTime, nMoreWrites, nShowMore, nShownChanges, opLabel, otherStatus, pragueToIso, quote, statusLabel, t, type Key } from './i18n';
 import { Dialog, safeName, useBusy } from './widgets';
@@ -267,17 +268,17 @@ export function RevertDialog({ entry, onClose }: { entry: AuditEntry; onClose: (
       <p>
         {t('revert.what', { what: changeLabel(entry), who: name(entry.userId ?? ''), when: fmtDateTime(entry.wallTime) })}
       </p>
-      {app.version !== openVersion.current && <p class="warn">{t('revert.changed')}</p>}
+      {app.version !== openVersion.current && <p class="notice notice-warning warn">{t('revert.changed')}</p>}
       {err ? (
-        <p class="warn">
+        <p class="notice notice-warning warn">
           {err.error}
           {err.tech && <span class="muted small"> ({err.tech})</span>}
         </p>
       ) : (
         <>
-          {check === 'rejected' && <p class="warn">{t('revert.rejected')}</p>}
+          {check === 'rejected' && <p class="notice notice-warning warn">{t('revert.rejected')}</p>}
           {dangers.length > 0 && (
-            <div class="warn revert-danger" role="alert">
+            <div class="notice notice-danger warn revert-danger" role="alert">
               {dangers.map((d) => (
                 <Fragment key={d.taskId}>
                   {d.status && (
@@ -298,9 +299,9 @@ export function RevertDialog({ entry, onClose }: { entry: AuditEntry; onClose: (
           )}
           {p.overwritten.length > 0 ? (
             <>
-              <p class="warn">{t('revert.overwritten')}</p>
+              <p class="notice notice-warning warn">{t('revert.overwritten')}</p>
               <div class="table-box">
-                <table class="diff small">
+                <table class="table diff small">
                   <thead>
                     <tr>
                       <th scope="col">{t('audit.colEntity')}</th>
@@ -331,7 +332,7 @@ export function RevertDialog({ entry, onClose }: { entry: AuditEntry; onClose: (
             <>
               <p class="muted small">{t('revert.result')}</p>
               <div class="table-box">
-                <table class="diff small revert-changes">
+                <table class="table diff small revert-changes">
                   <thead>
                     <tr>
                       <th scope="col">{t('audit.colEntity')}</th>
@@ -358,10 +359,10 @@ export function RevertDialog({ entry, onClose }: { entry: AuditEntry; onClose: (
         </>
       )}
       <div class="row end">
-        <button type="button" onClick={onClose} autoFocus>
+        <button class="btn" type="button" onClick={onClose} autoFocus>
           {t('dlg.cancel')}
         </button>
-        <button type="button" class="danger" disabled={!ok || busy} onClick={() => void run()}>
+        <button type="button" class="btn btn-danger" disabled={!ok || busy} onClick={() => void run()}>
           {t('revert.do')}
         </button>
       </div>
@@ -400,7 +401,7 @@ export function ChangeDetail({ a }: { a: AuditEntry }) {
         <span class="mono" title={a.hash}>
           {shortHash(a.hash)}…
         </span>{' '}
-        · {t('audit.sigOk')}
+        · <Icon name="check" /> {t('audit.sigOk')}
       </p>
       {a.reason && (
         <p class="small">
@@ -418,7 +419,7 @@ export function ChangeDetail({ a }: { a: AuditEntry }) {
       )}
       {writes.length > 0 ? (
         <div class="table-box">
-          <table class="diff small">
+          <table class="table diff small">
             <thead>
               <tr>
                 <th scope="col">{t('audit.colEntity')}</th>
@@ -541,21 +542,21 @@ export function AuditPage() {
         </label>
       </div>
       {q.task && (
-        <p class="chips">
-          <span class="chip">
+        <p class="filter-chips">
+          <span class="filter-chip">
             {t('audit.fTask')}: {taskTitle}{' '}
             <button type="button" class="chip-x" aria-label={t('audit.fTaskRemove')} onClick={() => app.setQuery({ task: undefined })}>
-              ×
+              <Icon name="x" />
             </button>
           </span>
         </p>
       )}
       <p class="muted small">{nShownChanges(list.length, all.length)}</p>
       {list.length === 0 ? (
-        <p class="empty">{t('audit.none')}</p>
+        <p class="empty compact">{t('audit.none')}</p>
       ) : (
         <div class="table-box">
-          <table class="audit">
+          <table class="table audit">
             <thead>
               <tr>
                 <th scope="col">{t('admin.colTime')}</th>
@@ -580,7 +581,7 @@ export function AuditPage() {
                       </td>
                       <td>{app.userName(a.userId ?? '')}</td>
                       <td>
-                        <button type="button" class="link" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : a.hash)}>
+                        <button type="button" class="btn-link" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : a.hash)}>
                           {changeLabel(a)}
                         </button>
                         <div class="small muted wrap-anywhere">
@@ -603,14 +604,14 @@ export function AuditPage() {
                       </td>
                       <td class="actions">
                         {a.status === 'applied' && (
-                          <button type="button" class="small" onClick={() => setRevert(a)}>
+                          <button type="button" class="btn btn-sm" onClick={() => setRevert(a)}>
                             {t('revert.button')}
                           </button>
                         )}
                       </td>
                     </tr>
                     {isOpen && (
-                      <tr class="detail-row">
+                      <tr class="detail detail-row">
                         <td colSpan={5}>
                           <ChangeDetail a={a} />
                         </td>
@@ -624,7 +625,7 @@ export function AuditPage() {
         </div>
       )}
       {list.length > limit && (
-        <button type="button" onClick={() => setLimit(limit + 200)}>
+        <button class="btn" type="button" onClick={() => setLimit(limit + 200)}>
           {nShowMore(Math.min(200, list.length - limit))}
         </button>
       )}
@@ -663,9 +664,9 @@ function TrustRootConfirm({ hash }: { hash: string }) {
   return (
     <div class="stack">
       {changedAgain !== null && changedAgain !== hash && <p class="error">{t('integrity.trustRootChangedAgain')}</p>}
-      <p class="note">{t('integrity.trustRootCompare')}</p>
+      <p class="notice note">{t('integrity.trustRootCompare')}</p>
       <div class="table-box">
-        <table class="small trust-diff">
+        <table class="table small trust-diff">
           <thead>
             <tr>
               <th scope="col">{t('trust.colChange')}</th>
@@ -695,7 +696,7 @@ function TrustRootConfirm({ hash }: { hash: string }) {
         </table>
       </div>
       <div class="row wrap">
-        <button type="button" class="primary" disabled={busy} onClick={() => void confirm()}>
+        <button type="button" class="btn btn-primary" disabled={busy} onClick={() => void confirm()}>
           {t('integrity.trustRootConfirm')}
         </button>
       </div>
@@ -720,7 +721,7 @@ export function IntegrityPage() {
     <section class="page">
       <h1>{t('admin.integrity')}</h1>
       {issues.length === 0 ? (
-        <p class="empty">{t('admin.integrityOk')}</p>
+        <p class="empty compact">{t('admin.integrityOk')}</p>
       ) : (
         <>
           <p class="muted small">{t('integrity.intro')}</p>
@@ -729,7 +730,7 @@ export function IntegrityPage() {
               <h2>
                 {t(`issue.${kind}` as Key)} <span class="count">({list.length})</span>
               </h2>
-              <p class="advice">{t(`advice.${kind}` as Key)}</p>
+              <p class="notice notice-warning advice">{t(`advice.${kind}` as Key)}</p>
               {kind === 'trust-root' && app.isAdmin && app.engine.trustRootChanged && app.engine.trustRootHash && <TrustRootConfirm hash={app.engine.trustRootHash} />}
               <ul class="issues">
                 {list.slice(0, 50).map((i, n) => (

@@ -50,7 +50,7 @@ describe('more flows (demo over file://)', () => {
     await page.waitForSelector('.drawer h2:has-text("Čtvrtletní zpráva")');
     await page.click('.drawer .task-head button:has-text("Vrátit k přepracování")');
     await page.fill('dialog[open] textarea', 'Chybí srovnání s minulým rokem.');
-    await page.click('dialog[open] button.primary');
+    await page.click('dialog[open] button.btn-primary');
     await page.waitForSelector('.drawer .task-head .status:has-text("Přiřazeno")');
     await page.waitForSelector('.drawer .comments li.return:has-text("Chybí srovnání")');
     await page.keyboard.press('Escape');
@@ -62,7 +62,7 @@ describe('more flows (demo over file://)', () => {
     await task(page, 'Školení BOZP');
     await page.click('.drawer .task-head button:has-text("Pokračovat")');
     await page.fill('dialog[open] input[type=date]', '2030-02-01');
-    await page.click('dialog[open] button.primary');
+    await page.click('dialog[open] button.btn-primary');
     await page.waitForSelector('.drawer .task-head .status:has-text("Nový")');
     expect(await page.textContent('.drawer .task-head')).toContain('1. 2. 2030');
     await page.keyboard.press('Escape');
@@ -118,10 +118,10 @@ describe('more flows (demo over file://)', () => {
     await page.click('.drawer .subtasks li >> nth=0 >> button[aria-label="Posunout dolů"]');
     await page.waitForFunction((t) => document.querySelectorAll('.drawer .subtasks li')[1]?.textContent?.includes(t), first.slice(0, 12));
     // Open the due editor, then switch to another task: the editor must not keep the date of the first task.
-    await page.click('.drawer .task-head button.link.small:near(:text("Termín"))');
+    await page.click('.drawer .task-head button.btn-link.small:near(:text("Termín"))');
     await page.waitForSelector('.drawer input[type=date]');
     await page.evaluate(() => {
-      const card = document.querySelector<HTMLAnchorElement>('[data-task]:not(.card.overdue)');
+      const card = document.querySelector<HTMLAnchorElement>('[data-task]:not(.task.overdue)');
       location.hash = card!.getAttribute('href')!;
     });
     await page.waitForFunction(() => !document.querySelector('.drawer input[type=date]'));
@@ -189,7 +189,7 @@ describe('more flows (demo over file://)', () => {
     await page.uncheck('label.toggle input');
     await page.waitForFunction(() => document.querySelectorAll('[data-task]').length === 0);
     expect(await page.textContent('label.toggle')).toContain('(1)');
-    await page.click('.chips button:has-text("Zrušit filtry")');
+    await page.click('.filter-chips button:has-text("Zrušit filtry")');
     // The status filter "Zkontrolováno" alone shows only the verified tasks.
     await page.click('summary:has-text("Stav")');
     await page.check('.dd-menu label:has-text("Zkontrolováno") input');
@@ -227,7 +227,7 @@ describe('more flows (demo over file://)', () => {
     await page.mouse.up();
     expect(page.url()).toContain('task=');
     // A keyboard click on "Upravit" of the due date keeps the panel open (and no message).
-    await page.focus('.drawer .task-head p.row button.link');
+    await page.focus('.drawer .task-head p.row button.btn-link');
     await page.keyboard.press('Enter');
     await page.waitForSelector('.drawer input[type=date]');
     expect(page.url()).toContain('task=');
@@ -265,10 +265,17 @@ describe('more flows (demo over file://)', () => {
     await page.waitForTimeout(200);
     expect(page.url()).toBe(url);
     expect(await page.inputValue(draft)).toBe('Rozepsáno');
-    // A link of another task in the notification list does not open that task. The panel covers
-    // the bell, so the test sends mouse click events (detail 1).
-    await page.dispatchEvent('.bell button', 'click', { detail: 1 });
+    // The panel starts below the app bar (ADR 0017): the bell and the open list are not covered.
+    const box = await page.evaluate(() => ({ drawer: document.querySelector('.drawer')!.getBoundingClientRect().top, bar: document.querySelector('.appbar')!.getBoundingClientRect().bottom }));
+    expect(box.drawer).toBeGreaterThanOrEqual(Math.floor(box.bar));
+    // A link of another task in the notification list does not open that task.
+    await page.click('.bell button');
     await page.waitForSelector('.notif-pop a.notif-item');
+    const onTop = await page.evaluate(() => {
+      const r = document.querySelector('.notif-pop')!.getBoundingClientRect();
+      return !!document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('.notif-pop');
+    });
+    expect(onTop).toBe(true);
     const cur = new URL(page.url()).hash.match(/task=([^&]+)/)![1];
     const sent = await page.evaluate((cur) => {
       const a = [...document.querySelectorAll<HTMLAnchorElement>('.notif-pop a.notif-item')].find((x) => !x.getAttribute('href')!.includes(cur));
@@ -280,7 +287,7 @@ describe('more flows (demo over file://)', () => {
     expect(page.url()).toBe(url);
     expect(await page.textContent('.drawer h2')).toContain('Objednat toner');
     expect(await page.inputValue(draft)).toBe('Rozepsáno');
-    if (await page.locator('.notif-pop').count()) await page.dispatchEvent('.bell button', 'click', { detail: 1 });
+    if (await page.locator('.notif-pop').count()) await page.click('.bell button');
     // Esc in the field leaves the field. A second Esc does not close the panel.
     await page.focus(draft);
     await page.keyboard.press('Escape');
@@ -289,9 +296,8 @@ describe('more flows (demo over file://)', () => {
     expect(page.url()).toBe(url);
     expect(await page.inputValue(draft)).toBe('Rozepsáno');
     // Controls that do not leave the task still work: the refresh and the language switch.
-    // The panel and the text stay. The panel covers the right part of the top bar, so the test
-    // sends a mouse click event (detail 1) to the buttons.
-    const press = (sel: string) => page.dispatchEvent(sel, 'click', { detail: 1 });
+    // The panel and the text stay.
+    const press = (sel: string) => page.click(sel);
     await press('header button[aria-label="Načíst změny"]');
     await press('header button:has-text("English")');
     await page.waitForSelector('nav a:has-text("My tasks")');
@@ -311,7 +317,7 @@ describe('more flows (demo over file://)', () => {
     await page.waitForSelector('.drawer h2:has-text("Inventura skladu")');
     // Without unsaved text, a link in the notification list opens its task and marks it as read.
     // (The click on the bell is a click outside the panel: it also closes the panel.)
-    await page.dispatchEvent('.bell button', 'click', { detail: 1 });
+    await page.click('.bell button');
     await page.waitForSelector('.notif-pop a.notif-item');
     const opened = await page.evaluate(() => {
       const a = document.querySelector<HTMLAnchorElement>('.notif-pop li.unread a.notif-item');
@@ -323,7 +329,7 @@ describe('more flows (demo over file://)', () => {
     expect(opened).not.toBeNull();
     await page.waitForFunction((id) => location.hash.includes(`task=${id}`), opened);
     await page.waitForSelector('.notif-pop', { state: 'detached' });
-    await page.dispatchEvent('.bell button', 'click', { detail: 1 });
+    await page.click('.bell button');
     await page.waitForSelector('.notif-pop a.notif-item');
     expect(await page.locator(`.notif-pop li.unread a.notif-item[href*="task=${opened}"]`).count()).toBe(0);
     expect(errors).toEqual([]);
@@ -467,15 +473,19 @@ describe('more flows (demo over file://)', () => {
     await page.waitForSelector(`.drawer h2:has-text("${title}")`);
     await page.waitForFunction((x) => document.querySelector('.bell-n')?.textContent === String(x), n - 1);
     await page.waitForFunction((x) => document.title === `(${x}) Úkoly`, n - 1);
-    // "Vše přečteno" marks all as read; Esc closes the list and the focus goes back to the bell.
+    // "Označit vše jako přečtené" marks all as read; Esc closes the list and the focus goes back to the bell.
     await page.click('.bell button');
-    await page.click('#notif-list button:has-text("Vše přečteno")');
+    await page.click('#notif-list button:has-text("Označit vše jako přečtené")');
     await page.waitForSelector('.bell-n', { state: 'detached' });
     await page.waitForFunction(() => document.title === 'Úkoly');
     expect(await page.locator('#notif-list li.unread').count()).toBe(0);
     await page.keyboard.press('Escape');
     await page.waitForSelector('#notif-list', { state: 'detached' });
     expect(await page.evaluate(() => document.activeElement?.closest('.bell') !== null)).toBe(true);
+    // Esc right after the click that opens the list also closes it (the listeners are in a layout effect).
+    await page.click('.bell button');
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('#notif-list', { state: 'detached', timeout: 2000 });
     // The banner closes with its ×.
     await page.click('.start-banner button');
     await page.waitForSelector('.start-banner', { state: 'detached' });
@@ -497,12 +507,12 @@ describe('more flows (demo over file://)', () => {
     for (const [button, status] of [['Hotovo', 'Hotovo'], ['Zkontrolováno', 'Zkontrolováno']]) {
       await page.click(`.drawer .task-head button:has-text("${button}")`);
       const done = `.drawer .task-head .status:has-text("${status}")`;
-      await page.waitForSelector(`dialog[open] button.primary, ${done}`);
-      if (await page.locator('dialog[open] button.primary').count()) await page.click('dialog[open] button.primary');
+      await page.waitForSelector(`dialog[open] button.btn-primary, ${done}`);
+      if (await page.locator('dialog[open] button.btn-primary').count()) await page.click('dialog[open] button.btn-primary');
       await page.waitForSelector(done);
     }
     await page.click('#tab-h');
-    const add = page.locator('.history > li').filter({ has: page.locator('button.link', { hasText: /^Přidání řešitele$/ }) });
+    const add = page.locator('.history > li').filter({ has: page.locator('button.btn-link', { hasText: /^Přidání řešitele$/ }) });
     await add.locator('button:has-text("Vrátit")').click();
     await page.waitForSelector('dialog[open] .revert-danger');
     const warn = (await page.textContent('dialog[open] .revert-danger'))!;
@@ -533,12 +543,12 @@ describe('more flows (demo over file://)', () => {
     expect(await first.textContent()).toContain('Úprava úkolu');
     expect(await first.textContent()).toContain('Název: Objednat toner do tiskárny ve 2. patře → Objednat toner (opraveno)');
     // The detail has the table "Co / Pole / Před / Po".
-    await first.locator('button.link').click();
+    await first.locator('button.btn-link').click();
     await page.waitForSelector('.history .change-detail table.diff td.after:has-text("Objednat toner (opraveno)")');
     // Revert: nobody changed the field since, so no warning; the title is the old one again.
     await first.locator('button:has-text("Vrátit")').click();
     await page.waitForSelector('dialog[open]:has-text("Od té doby nikdo tato pole nezměnil.")');
-    await page.click('dialog[open] button.danger');
+    await page.click('dialog[open] button.btn-danger');
     await page.waitForSelector('.drawer h2:has-text("Objednat toner do tiskárny ve 2. patře")');
     await page.waitForFunction(() => document.querySelector('.history > li')?.textContent?.includes('Vrácení změny'));
 
@@ -568,10 +578,10 @@ describe('more flows (demo over file://)', () => {
     await page.fill('label:has-text("Do") input[type=date]', '');
     // "jen tento úkol" filters by task; the chip removes the filter.
     await page.locator('table.audit tbody tr').first().locator('a:has-text("jen tento úkol")').click();
-    await page.waitForSelector('.chips:has-text("Úkol: Objednat toner do tiskárny ve 2. patře")');
+    await page.waitForSelector('.filter-chips:has-text("Úkol: Objednat toner do tiskárny ve 2. patře")');
     expect(await page.locator('table.audit tbody tr').count()).toBeGreaterThanOrEqual(3);
-    await page.click('.chips button[aria-label="Zrušit filtr úkolu"]');
-    await page.waitForSelector('.chips', { state: 'detached' });
+    await page.click('.filter-chips button[aria-label="Zrušit filtr úkolu"]');
+    await page.waitForSelector('.filter-chips', { state: 'detached' });
     expect(errors).toEqual([]);
     await page.close();
 
@@ -602,10 +612,10 @@ describe('more flows (demo over file://)', () => {
     // A status dialog removes its opener (the button "Hotovo"): the focus goes to the task panel.
     await task(page, 'Uspořádat poradu týmu');
     await page.waitForSelector('.drawer h2:has-text("Uspořádat poradu týmu")');
-    await page.focus('.drawer .row.wrap button:has-text("Hotovo")');
+    await page.focus('.drawer .task-head .row button:has-text("Hotovo")');
     await page.keyboard.press('Enter');
     await page.waitForSelector('dialog[open]');
-    await page.focus('dialog[open] button.primary');
+    await page.focus('dialog[open] button.btn-primary');
     await page.keyboard.press('Enter');
     await page.waitForSelector('dialog[open]', { state: 'detached' });
     await page.waitForSelector('.drawer .status-done');
@@ -658,7 +668,7 @@ describe('more flows (demo over file://)', () => {
     expect(await row('Alena Adminová').locator('button:has-text("Odvolat klíč")').count()).toBe(0);
     await row('Petr Dvořák').locator('button:has-text("Odvolat klíč")').click();
     await page.waitForSelector('dialog[open]:has-text("Odvolání nejde vrátit.")');
-    await page.click('dialog[open] button.danger');
+    await page.click('dialog[open] button.btn-danger');
     await page.waitForSelector('dialog[open]', { state: 'detached' });
     await row('Petr Dvořák').locator('text=odvolán').waitFor();
     expect(await row('Petr Dvořák').locator('button:has-text("Odvolat klíč")').count()).toBe(0);
@@ -680,7 +690,7 @@ describe('more flows (demo over file://)', () => {
     const row = (name: string) => page.locator('tr', { hasText: name });
     expect(await page.locator('.access-banner').count()).toBe(0);
     await row('Petr Dvořák').locator('button:has-text("Odvolat klíč")').click();
-    await page.click('dialog[open] button.danger');
+    await page.click('dialog[open] button.btn-danger');
     await row('Petr Dvořák').locator('text=odvolán').waitFor();
     await row('Eva Nová').locator('button:has-text("Odebrat uživatele")').click();
     await page.click('dialog[open] button:has-text("Jen odebrat přístup")');
@@ -707,24 +717,24 @@ describe('more flows (demo over file://)', () => {
   it('large lists: a board column and the table show the first page and "Zobrazit další"', async () => {
     const { page, errors } = await open('large');
     // The column with the most tasks: its header count is above the first page (100).
-    const col = page.locator('.col').filter({ has: page.locator('button.more') }).first();
+    const col = page.locator('.column').filter({ has: page.locator('button.show-more') }).first();
     await col.waitFor();
-    const total = Number(await col.locator('.col-head .count').textContent());
+    const total = Number(await col.locator('.column-head .num').textContent());
     expect(total).toBeGreaterThan(100);
     expect(await col.locator('[data-task]').count()).toBe(100);
-    await col.locator('button.more').focus();
+    await col.locator('button.show-more').focus();
     await page.keyboard.press('Enter');
     // The focus goes to the first new card (card 101).
     await page.waitForFunction(() => {
       const el = document.activeElement;
-      const col = el?.closest('.col');
+      const col = el?.closest('.column');
       return !!col && [...col.querySelectorAll('[data-task]')].indexOf(el as Element) === 100;
     });
-    await page.waitForFunction((n) => [...document.querySelectorAll('.col')].some((c) => c.querySelectorAll('[data-task]').length === n), Math.min(200, total));
+    await page.waitForFunction((n) => [...document.querySelectorAll('.column')].some((c) => c.querySelectorAll('[data-task]').length === n), Math.min(200, total));
     await page.evaluate(() => (location.hash = '#/all?view=table&verified=1'));
     await page.waitForSelector('table.tasks');
     expect(await page.locator('table.tasks tbody tr').count()).toBe(200);
-    await page.click('.table-box button.more');
+    await page.click('.table-box button.show-more');
     await page.waitForFunction(() => document.querySelectorAll('table.tasks tbody tr').length > 200);
     expect(errors).toEqual([]);
     await page.close();
@@ -746,9 +756,9 @@ describe('more flows (demo over file://)', () => {
     await page.click('.drawer .files li:has-text("omylem.txt") button:has-text("Trvale odstranit soubor")');
     await page.waitForSelector('dialog[open]:has-text("Odstranění nejde vrátit.")');
     // The reason is required.
-    expect(await page.locator('dialog[open] button.danger').isDisabled()).toBe(true);
+    expect(await page.locator('dialog[open] button.btn-danger').isDisabled()).toBe(true);
     await page.fill('dialog[open] input[type=text]', 'Přiloženo omylem');
-    await page.click('dialog[open] button.danger');
+    await page.click('dialog[open] button.btn-danger');
     await page.waitForSelector('dialog[open]', { state: 'detached' });
     await page.waitForSelector('.drawer .files li:has-text("omylem.txt"):has-text("odstraněno")');
     expect(await page.locator('.drawer .files li:has-text("omylem.txt") button:has-text("Stáhnout")').count()).toBe(0);
