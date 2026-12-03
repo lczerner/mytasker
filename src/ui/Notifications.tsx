@@ -2,7 +2,7 @@
 // Copyright 2026, Lukáš Czerner <lukas@czerner.cz>
 // Notifications: the read state (encrypted, per user), the bell with the list, and the start banner.
 // The notifications come from src/domain/notifications.ts (docs/data-model.md §12).
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { computeNotifications, initialReadState, markRead as addRead, unread, type Notification, type NotificationKind, type ReadState } from '../domain/notifications';
 import { dueState } from '../domain/view';
 import { Icon, type IconName } from './Icon';
@@ -107,8 +107,9 @@ export function Bell({ model }: { model: NotifModel }) {
   const box = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const n = model.unread.length;
-  // A click outside the list or Esc closes it.
-  useEffect(() => {
+  // A click outside the list or Esc closes it. A layout effect: the listeners are there at once,
+  // also for an Esc right after the click that opens the list (a useEffect runs after the paint).
+  useLayoutEffect(() => {
     if (!open) return;
     const click = (e: MouseEvent) => {
       if (!box.current?.contains(e.target as Node)) setOpen(false);

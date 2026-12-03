@@ -204,7 +204,7 @@ describe('real flow with a folder (OPFS instead of the native dialogs, http://12
     await page.fill('label:has-text("Heslo znovu") input', 'heslo-pro-test-1');
     await page.click('button:has-text("Vytvořit novou instalaci")');
     await page.waitForSelector('main .page h1:has-text("Všechny úkoly")');
-    await page.waitForSelector('text=Žádné úkoly.');
+    await page.waitForSelector('text=Žádné úkoly v tomto zobrazení.');
     await page.keyboard.press('n');
     await page.fill('dialog input[type=text]', 'První úkol');
     await page.click('dialog button:has-text("Vytvořit")');
@@ -270,7 +270,7 @@ describe('real flow with a folder (OPFS instead of the native dialogs, http://12
     expect(await page.textContent('.bell-n')).toBe('1');
     expect(await page.getAttribute('.bell button', 'aria-label')).toBe('Upozornění: 1 nepřečtené');
     await page.click('.bell button');
-    await page.click('#notif-list button:has-text("Vše přečteno")');
+    await page.click('#notif-list button:has-text("Označit vše jako přečtené")');
     await page.waitForSelector('.bell-n', { state: 'detached' });
     // The read state is saved (encrypted) and stays after a new start. Wait until no save is pending.
     await page.waitForSelector('.bell[data-saved]');
@@ -310,7 +310,7 @@ describe('real flow with a folder (OPFS instead of the native dialogs, http://12
     await page.click('button:has-text("Vytvořit novou instalaci")');
     await page.waitForSelector('main .page h1:has-text("Všechny úkoly")');
     await page.evaluate(() => (location.hash = '#/admin/enroll'));
-    await page.waitForSelector('text=Žádné čekající žádosti.');
+    await page.waitForSelector('text=Žádné čekající žádosti o přístup.');
     // A request file arrives (for example by the OneDrive sync). It is not an op. The content
     // is not a valid request: the list shows it as invalid, and that is sufficient here.
     const put = (name: string) =>

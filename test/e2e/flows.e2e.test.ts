@@ -473,15 +473,19 @@ describe('more flows (demo over file://)', () => {
     await page.waitForSelector(`.drawer h2:has-text("${title}")`);
     await page.waitForFunction((x) => document.querySelector('.bell-n')?.textContent === String(x), n - 1);
     await page.waitForFunction((x) => document.title === `(${x}) Úkoly`, n - 1);
-    // "Vše přečteno" marks all as read; Esc closes the list and the focus goes back to the bell.
+    // "Označit vše jako přečtené" marks all as read; Esc closes the list and the focus goes back to the bell.
     await page.click('.bell button');
-    await page.click('#notif-list button:has-text("Vše přečteno")');
+    await page.click('#notif-list button:has-text("Označit vše jako přečtené")');
     await page.waitForSelector('.bell-n', { state: 'detached' });
     await page.waitForFunction(() => document.title === 'Úkoly');
     expect(await page.locator('#notif-list li.unread').count()).toBe(0);
     await page.keyboard.press('Escape');
     await page.waitForSelector('#notif-list', { state: 'detached' });
     expect(await page.evaluate(() => document.activeElement?.closest('.bell') !== null)).toBe(true);
+    // Esc right after the click that opens the list also closes it (the listeners are in a layout effect).
+    await page.click('.bell button');
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('#notif-list', { state: 'detached', timeout: 2000 });
     // The banner closes with its ×.
     await page.click('.start-banner button');
     await page.waitForSelector('.start-banner', { state: 'detached' });

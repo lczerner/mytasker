@@ -266,7 +266,7 @@ function EnrollItem({ e, done, users }: { e: EnrollmentEntry; done: boolean; use
   if (!r || !e.valid)
     return (
       <li class="enroll invalid">
-        <code>{e.path}</code> – {t('admin.enrollInvalid')}
+        <code>{e.path}</code>: {t('admin.enrollInvalid')}
       </li>
     );
   const approve = async () => {

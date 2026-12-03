@@ -134,7 +134,7 @@ Zvonek v horní liště ukazuje počet nepřečtených upozornění. Upozorněn�
 
 ![Seznam upozornění pod zvonkem](img/upozorneni.jpg)
 
-Kliknutím na upozornění otevřete úkol a upozornění se označí jako přečtené. **Vše přečteno** označí všechna upozornění jako přečtená. Počet nepřečtených vidíte také v názvu karty prohlížeče. Tečka u pohledu v levém panelu znamená, že pohled obsahuje úkol s nepřečteným upozorněním.
+Kliknutím na upozornění otevřete úkol a upozornění se označí jako přečtené. **Označit vše jako přečtené** označí všechna upozornění jako přečtená. Počet nepřečtených vidíte také v názvu karty prohlížeče. Tečka u pohledu v levém panelu znamená, že pohled obsahuje úkol s nepřečteným upozorněním.
 
 Po spuštění aplikace se nahoře ukáže krátký přehled: úkoly po termínu a úkoly ke kontrole.
 

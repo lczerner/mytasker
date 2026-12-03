@@ -54,6 +54,8 @@ Wrong logic, unhandled `null` or `undefined`, off-by-one errors, wrong date arit
 - Layout: no content leaks out of its card, table or panel at 1000, 1400 and 1920 px width, also with long titles and many tags.
 - Controls that the user cannot use are hidden or disabled.
 
+- **UI text** (the text rules of the design system, ADR 0017 item 7): sentence case. No exclamation marks, no emoji, no dash between clauses (use a colon, brackets or 2 sentences). A button says its action with a verb, except the status buttons "Hotovo" and "Zkontrolováno" (Q-26). A toast says what happened. An empty state says why the list is empty, and what to do if that helps. No text symbols as icons (⚠, ✓, ▲): use `Icon`.
+
 ### 5. Tests
 
 - New or changed behavior has tests. Logic in `src/domain`: unit tests. UI behavior: an e2e test in `test/e2e/`.

@@ -401,7 +401,7 @@ export function ChangeDetail({ a }: { a: AuditEntry }) {
         <span class="mono" title={a.hash}>
           {shortHash(a.hash)}…
         </span>{' '}
-        · {t('audit.sigOk')}
+        · <Icon name="check" /> {t('audit.sigOk')}
       </p>
       {a.reason && (
         <p class="small">

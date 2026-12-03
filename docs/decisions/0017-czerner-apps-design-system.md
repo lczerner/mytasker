@@ -15,6 +15,7 @@
 4. Icons are inline SVG elements from the data of the package (`src/ui/Icon.tsx`), with no `innerHTML`: the CSP has Trusted Types. The emoji of the old UI (bell, alarm clock, comment, paperclip, waste basket) are gone.
 5. The task drawer starts below the app bar, so that the bell, the user select and the search stay usable while a task is open. The design system has this rule (Q-38): the app bar is above the drawer, and the drawer starts at `--drawer-top`. This app sets the variable (`useDrawerTop()` in `TaskPanel.tsx`).
 6. The theme is light. There is no dark theme yet (Q-40, owner, 2026-12-02).
+7. The UI texts follow the text rules of the design system (Q-42): sentence case, no exclamation marks, no dash between clauses, verbs on buttons, toasts that say what happened, empty states that explain, and icons in place of text symbols. `test/unit/ui-text.test.ts` checks the texts of `src/ui/i18n.ts`. Exception: the status buttons "Hotovo" and "Zkontrolováno" keep their text (owner, Q-26). The arrow "→" between an old and a new value is a notation, not an icon.
 
 ## Consequences
 

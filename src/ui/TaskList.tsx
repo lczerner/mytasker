@@ -107,6 +107,7 @@ export function TaskList({ kind }: { kind: ListKind }) {
           <div class="empty">
             <Icon name={active ? 'search' : 'inbox'} />
             <div class="empty-title">{active ? t('view.emptyFiltered') : t('view.empty')}</div>
+            <div>{active ? t('view.emptyFilteredHint') : t(`view.emptyHint.${kind}`)}</div>
           </div>
         </div>
       ) : mode === 'board' ? (
