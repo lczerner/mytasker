@@ -29,7 +29,7 @@
   "dependencies": {
     "czerner-apps-ui": "file:../czerner-apps-ui",
     "oplog-core": "file:../oplog-core",
-    "preact": "^11.2.0"
+    "preact": "^11.3.0"
   },
   "engines": {
     "node": ">=22"
